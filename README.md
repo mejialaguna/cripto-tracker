@@ -1,0 +1,35 @@
+# Cripto Tracker
+
+Next 16 · React 19 · TypeScript (strict) · Tailwind 4 · Jest · ESLint + Prettier.
+
+## Setup
+
+```bash
+npm install
+cp .env.example .env.local
+npm run dev
+```
+
+Open http://localhost:3000.
+
+## Scripts
+
+| Command                | What it does                             |
+| ---------------------- | ---------------------------------------- |
+| `npm run dev`          | Dev server (Turbopack)                   |
+| `npm run build`        | Production build (validates env)         |
+| `npm start`            | Serve the production build               |
+| `npm run lint`         | ESLint                                   |
+| `npm run lint:fix`     | ESLint with autofix                      |
+| `npm run format`       | Prettier write                           |
+| `npm run typecheck`    | `tsc --noEmit`                           |
+| `npm test`             | Jest (run once)                        |
+| `npm run test:watch`   | Jest watch                             |
+| `npm run check`        | typecheck + lint + test (pre-push gate)  |
+
+## Conventions
+
+- **Env vars**: add to `src/env.ts`, import `env` from there. Never read
+  `process.env` directly. Client-exposed vars need the `NEXT_PUBLIC_` prefix.
+- **Path alias**: `@/` → `src/`.
+- **Tests** live next to the code as `*.test.tsx`.

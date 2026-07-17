@@ -1,0 +1,49 @@
+# dependencies
+/node_modules
+.pnp
+.pnp.*
+
+# next.js
+/.next/
+/out/
+/build
+next-env.d.ts
+
+# testing
+/coverage
+
+# production
+/dist
+
+# misc
+.DS_Store
+*.pem
+
+# debug logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# env files (keep .env.example tracked)
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# editor / OS
+.vscode/*
+!.vscode/extensions.json
+.idea
+*.tsbuildinfo
+
+# claude code + graphify — kept local, not tracked for this project
+.claude/
+CLAUDE.md
+graphify-out/
+graphify-tools/
+.graphifyignore
+
+# ripgrep search-tuning — local, not tracked
+.rgignore

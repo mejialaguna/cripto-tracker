@@ -26,6 +26,12 @@ const updatedFormatter = new Intl.DateTimeFormat('en-US', {
   timeZone: 'UTC',
 });
 
+const shortDateFormatter = new Intl.DateTimeFormat('en-US', {
+  day: 'numeric',
+  month: 'short',
+  timeZone: 'UTC',
+});
+
 /** Sub-dollar coins need extra precision; larger prices stay at cents. */
 export function formatPrice(value: number): string {
   return value < 1
@@ -50,4 +56,9 @@ export function formatPercent(value: number | null): string {
 /** Observation timestamp rendered in UTC, e.g. `Jul 18, 14:00 UTC`. */
 export function formatUpdated(date: Date): string {
   return `${updatedFormatter.format(date)} UTC`;
+}
+
+/** Date-only label for chart axes, e.g. `Jul 11`. */
+export function formatShortDate(date: Date): string {
+  return shortDateFormatter.format(date);
 }

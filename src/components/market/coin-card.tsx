@@ -1,9 +1,12 @@
 import type { ReactNode } from 'react';
 
+import Link from 'next/link';
+
 import { formatCompactUsd, formatPercent, formatPrice } from '@/lib/format';
 import type { CoinOverview } from '@/lib/prices/overview';
 
 import { Sparkline } from './sparkline';
+import { trendStyle } from './trend';
 
 type CoinCardProps = {
   coin: CoinOverview;
@@ -12,21 +15,13 @@ type CoinCardProps = {
 };
 
 export function CoinCard({ coin, index }: CoinCardProps): ReactNode {
-  const trend =
-    coin.changePct === null ? 'flat' : coin.changePct >= 0 ? 'up' : 'down';
-  const trendColor =
-    trend === 'up'
-      ? 'var(--color-up)'
-      : trend === 'down'
-        ? 'var(--color-down)'
-        : 'var(--color-faint)';
-  const trendText =
-    trend === 'up' ? 'text-up' : trend === 'down' ? 'text-down' : 'text-faint';
-  const arrow = trend === 'up' ? '▲' : trend === 'down' ? '▼' : '◆';
+  const { color, textClass, arrow } = trendStyle(coin.changePct);
 
   return (
-    <article
-      className='rise flex flex-col gap-4 rounded-xl border border-line bg-surface p-5 transition duration-200 hover:-translate-y-0.5 hover:border-signal/40'
+    <Link
+      href={`/coin/${coin.symbol.toLowerCase()}`}
+      aria-label={`${coin.name} (${coin.symbol}) details`}
+      className='rise flex flex-col gap-4 rounded-xl border border-line bg-surface p-5 transition duration-200 hover:-translate-y-0.5 hover:border-signal/40 focus-visible:outline-2 focus-visible:outline-signal'
       style={{ animationDelay: `${index * 70}ms` }}
     >
       <div className='flex items-start justify-between gap-3'>
@@ -42,7 +37,7 @@ export function CoinCard({ coin, index }: CoinCardProps): ReactNode {
           </div>
         </div>
         <span
-          className={`inline-flex items-center gap-1 rounded-full border border-line bg-surface-2 px-2 py-0.5 font-mono text-xs tabular-nums ${trendText}`}
+          className={`inline-flex items-center gap-1 rounded-full border border-line bg-surface-2 px-2 py-0.5 font-mono text-xs tabular-nums ${textClass}`}
         >
           <span aria-hidden='true'>{arrow}</span>
           {formatPercent(coin.changePct)}
@@ -53,7 +48,7 @@ export function CoinCard({ coin, index }: CoinCardProps): ReactNode {
         {formatPrice(coin.price)}
       </p>
 
-      <Sparkline values={coin.spark} color={trendColor} id={coin.symbol} />
+      <Sparkline values={coin.spark} color={color} id={coin.symbol} />
 
       <div className='grid grid-cols-2 gap-3 border-t border-line pt-3'>
         <div>
@@ -73,6 +68,6 @@ export function CoinCard({ coin, index }: CoinCardProps): ReactNode {
           </p>
         </div>
       </div>
-    </article>
+    </Link>
   );
 }

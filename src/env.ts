@@ -17,6 +17,8 @@ const schema = z.object({
 
   // --- Server-only ---
   DATABASE_URL: z.string().url(),
+  // Shared secret the external hourly scheduler presents to the collect route.
+  CRON_SECRET: z.string().min(1),
 
   // --- Public / client-safe (must start with NEXT_PUBLIC_) ---
   NEXT_PUBLIC_APP_URL: z.string().url().default('http://localhost:3000'),

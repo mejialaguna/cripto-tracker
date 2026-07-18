@@ -23,7 +23,7 @@ export default async function Home(): Promise<ReactNode> {
             <p className='font-mono text-xs uppercase tracking-[0.3em] text-signal'>
               Personal Crypto Desk
             </p>
-            <h1 className='mt-2 font-display text-5xl leading-none text-ink sm:text-6xl'>
+            <h1 className='mt-2 font-display text-4xl leading-none text-ink sm:text-5xl lg:text-6xl'>
               Cripto <span className='italic text-muted'>Tracker</span>
             </h1>
           </div>

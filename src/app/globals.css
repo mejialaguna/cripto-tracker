@@ -7,7 +7,7 @@
   --color-line: #2a2621;
   --color-ink: #f3efe6;
   --color-muted: #9b9384;
-  --color-faint: #6a6357;
+  --color-faint: #8a8272; /* AA-contrast (~4.5:1) for small muted labels */
   --color-up: #57c98a;
   --color-down: #e0685e;
   --color-signal: #eaa63c;

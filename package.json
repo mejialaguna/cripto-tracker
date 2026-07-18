@@ -17,6 +17,7 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:seed": "tsx src/lib/db/seed.ts",
+    "db:backfill": "tsx src/lib/prices/backfill-cli.ts",
     "check": "npm run typecheck && npm run lint && npm run test"
   },
   "dependencies": {

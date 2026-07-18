@@ -19,6 +19,8 @@ const schema = z.object({
   DATABASE_URL: z.string().url(),
   // Shared secret the external hourly scheduler presents to the collect route.
   CRON_SECRET: z.string().min(1),
+  // Optional: only the backfill job needs it; the hourly collector is keyless.
+  COINGECKO_API_KEY: z.string().min(1).optional(),
 
   // --- Public / client-safe (must start with NEXT_PUBLIC_) ---
   NEXT_PUBLIC_APP_URL: z.string().url().default('http://localhost:3000'),

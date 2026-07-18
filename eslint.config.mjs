@@ -142,7 +142,7 @@ const eslintConfig = defineConfig([
 
   // DB tooling scripts are CLI utilities, not app code — allow console output.
   {
-    files: ['src/lib/db/seed.ts'],
+    files: ['src/lib/db/seed.ts', 'src/lib/prices/backfill-cli.ts'],
     rules: { 'no-console': 'off' },
   },
 

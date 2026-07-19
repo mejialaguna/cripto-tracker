@@ -22,6 +22,15 @@ const HOUR_MS = 60 * 60 * 1000;
 
 export const LOGISTIC_VERSION = 'logistic-v1';
 
+/**
+ * A calibrated probabilistic yardstick for the log-loss half of the §7 gate:
+ * predict the *training* class frequencies for every test hour. The label-only
+ * baselines have no probabilities, so this is the honest bar the logistic's
+ * log-loss must beat. (Its balanced accuracy is degenerate — one class — so it
+ * is a log-loss reference, not a balanced-accuracy competitor.)
+ */
+export const PRIOR_VERSION = 'baseline-prior';
+
 const DIRECTIONS: readonly Direction[] = ['up', 'flat', 'down'];
 
 export type ModelEval = {
@@ -110,6 +119,33 @@ function buildExamples(
   return examples;
 }
 
+/** Empirical class distribution of `labels`, as a probability per direction. */
+function classFrequencies(
+  labels: readonly Direction[],
+): Record<Direction, number> {
+  const counts: Record<Direction, number> = { up: 0, flat: 0, down: 0 };
+  for (const label of labels) {
+    counts[label] += 1;
+  }
+  const total = labels.length || 1;
+  return {
+    up: counts.up / total,
+    flat: counts.flat / total,
+    down: counts.down / total,
+  };
+}
+
+/** Argmax direction of a probability record (up → flat → down on ties). */
+function mostLikely(probabilities: Record<Direction, number>): Direction {
+  let best: Direction = 'up';
+  for (const direction of DIRECTIONS) {
+    if (probabilities[direction] > probabilities[best]) {
+      best = direction;
+    }
+  }
+  return best;
+}
+
 function balancedAccuracyPct(
   predictions: readonly Direction[],
   labels: readonly Direction[],
@@ -193,8 +229,19 @@ function evaluateSplit(
     predictProba(model, example.features),
   );
 
+  const priorProbabilities = classFrequencies(
+    train.map((example) => example.label),
+  );
+  const priorClass = mostLikely(priorProbabilities);
+
   const models: ModelEval[] = [
     evaluate(LOGISTIC_VERSION, modelPredictions, labels, modelProbabilities),
+    evaluate(
+      PRIOR_VERSION,
+      test.map(() => priorClass),
+      labels,
+      test.map(() => priorProbabilities),
+    ),
   ];
 
   const baselineVersions = new Set<string>();
@@ -375,5 +422,45 @@ export function walkForwardEdge(
     foldsWonBalanced,
     meanBalancedDelta: mean(balancedDeltas),
     meanRawDelta: mean(rawDeltas),
+  };
+}
+
+export type LivePrediction = {
+  predictedClass: Direction;
+  probabilities: Record<Direction, number>;
+};
+
+/**
+ * Train the logistic on ALL labeled examples in `series` and predict the
+ * next-hour direction + calibrated probabilities from the latest hour. The
+ * latest hour has no successor yet, so it is never itself an example (no
+ * leakage) — it is exactly the hour we predict from. Returns null when there
+ * are too few examples to train or the trailing window is gappy, so the live
+ * loop records an honest "no prediction" rather than a fabricated one. Pure —
+ * `cycle.ts` owns the DB reads/writes.
+ */
+export function predictWithLogistic(
+  series: readonly ObservedPrice[],
+  {
+    windowHours = MAJORITY_WINDOW_HOURS,
+    deadBand = DEFAULT_DEAD_BAND,
+    minTrain = 100,
+  }: { windowHours?: number; deadBand?: number; minTrain?: number } = {},
+): LivePrediction | null {
+  const examples = buildExamples(series, windowHours, deadBand);
+  if (examples.length < minTrain) {
+    return null;
+  }
+  const model = trainLogistic(
+    examples.map((example) => example.features),
+    examples.map((example) => example.label),
+  );
+  const features = buildFeatures(series);
+  if (features === null) {
+    return null;
+  }
+  return {
+    predictedClass: predictDirection(model, features),
+    probabilities: predictProba(model, features),
   };
 }

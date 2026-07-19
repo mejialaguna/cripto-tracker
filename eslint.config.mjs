@@ -146,6 +146,7 @@ const eslintConfig = defineConfig([
       'src/lib/db/seed.ts',
       'src/lib/prices/backfill-cli.ts',
       'src/lib/predictions/backtest-cli.ts',
+      'src/lib/predictions/model-backtest-cli.ts',
     ],
     rules: { 'no-console': 'off' },
   },

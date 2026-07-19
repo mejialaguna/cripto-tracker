@@ -2,8 +2,12 @@ import { desc, eq, sql } from 'drizzle-orm';
 
 import { db } from '@/lib/db/client';
 import { assets, predictions } from '@/lib/db/schema';
+import { getHourlyRange } from '@/lib/prices/read';
+
+import { buildCoinForecast } from './forecast';
 
 import type { Direction } from './baselines';
+import type { CoinForecast } from './forecast';
 
 /**
  * Read side of the measured experiment (`docs/prediction-experiment.md` §9) —
@@ -14,6 +18,9 @@ import type { Direction } from './baselines';
  */
 
 const RECENT_PER_COIN = 9;
+
+/** The forecast trains on all collected history, mirroring the hourly loop. */
+const FORECAST_HISTORY_START = new Date(0);
 
 export type ModelScore = {
   modelVersion: string;
@@ -121,4 +128,17 @@ export async function getScoreboard(): Promise<CoinScoreboard[]> {
   }
   scoreboard.sort((a, b) => a.symbol.localeCompare(b.symbol));
   return scoreboard;
+}
+
+/**
+ * The shadow logistic's current hour-ahead forecast for one coin, computed from
+ * its hourly history (`forecast.ts`). Returns null when the trailing window is
+ * too gappy to build features — an honest "no prediction" until continuous
+ * collection resumes. Reads `price_observations`; never touches `predictions`.
+ */
+export async function getCoinForecast(
+  assetId: number,
+): Promise<CoinForecast | null> {
+  const series = await getHourlyRange(assetId, FORECAST_HISTORY_START, new Date());
+  return buildCoinForecast(series);
 }

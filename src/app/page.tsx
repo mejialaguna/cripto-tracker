@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
 
+import Link from 'next/link';
+
 import { CoinCard } from '@/components/market/coin-card';
 import { formatUpdated } from '@/lib/format';
 import { getMarketOverview } from '@/lib/prices/overview';
@@ -44,6 +46,13 @@ export default async function Home(): Promise<ReactNode> {
               <span>Upd {formatUpdated(updatedAt)}</span>
             </>
           )}
+          <span aria-hidden='true'>·</span>
+          <Link
+            href='/predictions'
+            className='text-signal transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-signal'
+          >
+            Predictions →
+          </Link>
         </div>
       </header>
 

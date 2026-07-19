@@ -17,13 +17,20 @@ function signed(value: number | null): string {
   return value === null ? '—' : `${value >= 0 ? '+' : ''}${value.toFixed(1)}`;
 }
 
+function formatLoss(value: number | null): string {
+  return value === null ? '—' : value.toFixed(3);
+}
+
+function signedLoss(value: number | null): string {
+  return value === null ? '—' : `${value >= 0 ? '+' : ''}${value.toFixed(3)}`;
+}
+
 async function main(): Promise<void> {
   const { db } = await import('@/lib/db/client');
   const { assets } = await import('@/lib/db/schema');
   const { getHourlyRange } = await import('@/lib/prices/read');
-  const { walkForwardModel, walkForwardEdge, LOGISTIC_VERSION } = await import(
-    './model-backtest'
-  );
+  const { walkForwardModel, walkForwardEdge, LOGISTIC_VERSION, PRIOR_VERSION } =
+    await import('./model-backtest');
 
   const assetRows = await db
     .select({
@@ -42,7 +49,10 @@ async function main(): Promise<void> {
     'Walk-forward model backtest — expanding-window, logistic vs baselines',
   );
   console.log(
-    'bal = balanced accuracy (mean per-class recall; ~33% = 3-class chance); Δ vs baseline-majority\n',
+    'bal = balanced accuracy (mean per-class recall; ~33% = 3-class chance), Δ vs baseline-majority',
+  );
+  console.log(
+    'logloss = mean cross-entropy (lower better), Δ vs baseline-prior (training class frequencies) — the §7 gate wants BOTH\n',
   );
 
   for (const asset of assetRows) {
@@ -62,23 +72,37 @@ async function main(): Promise<void> {
       continue;
     }
 
+    let logLossWins = 0;
     result.folds.forEach((fold, index) => {
       const logistic = fold.models.find((m) => m.model === LOGISTIC_VERSION);
       const majority = fold.models.find((m) => m.model === STRONGEST_BASELINE);
+      const prior = fold.models.find((m) => m.model === PRIOR_VERSION);
       const logisticBalanced = logistic?.balancedAccuracyPct ?? null;
       const majorityBalanced = majority?.balancedAccuracyPct ?? null;
-      const delta =
+      const balancedDelta =
         logisticBalanced !== null && majorityBalanced !== null
           ? logisticBalanced - majorityBalanced
           : null;
+      const logisticLoss = logistic?.logLoss ?? null;
+      const priorLoss = prior?.logLoss ?? null;
+      const lossDelta =
+        logisticLoss !== null && priorLoss !== null
+          ? logisticLoss - priorLoss
+          : null;
+      if (lossDelta !== null && lossDelta < 0) {
+        logLossWins += 1;
+      }
       console.log(
-        `  fold ${index + 1}  test ${String(fold.testCount).padStart(4)}  logistic ${formatPct(logisticBalanced).padStart(6)}  majority ${formatPct(majorityBalanced).padStart(6)}  Δbal ${signed(delta).padStart(5)}`,
+        `  fold ${index + 1}  test ${String(fold.testCount).padStart(4)}` +
+          `  bal ${formatPct(logisticBalanced).padStart(6)} vs maj ${formatPct(majorityBalanced).padStart(6)} Δ${signed(balancedDelta).padStart(5)}` +
+          `  logloss ${formatLoss(logisticLoss).padStart(5)} vs prior ${formatLoss(priorLoss).padStart(5)} Δ${signedLoss(lossDelta).padStart(6)}`,
       );
     });
 
     const edge = walkForwardEdge(result, LOGISTIC_VERSION, STRONGEST_BASELINE);
     console.log(
-      `  → won ${edge.foldsWonBalanced}/${edge.foldCount} folds on balanced acc · mean Δbal ${signed(edge.meanBalancedDelta)} pts · mean Δraw ${signed(edge.meanRawDelta)} pts\n`,
+      `  → balanced: won ${edge.foldsWonBalanced}/${edge.foldCount} folds · mean Δbal ${signed(edge.meanBalancedDelta)} pts · mean Δraw ${signed(edge.meanRawDelta)} pts` +
+        `  ·  log-loss: beat prior in ${logLossWins}/${result.folds.length} folds\n`,
     );
   }
 }

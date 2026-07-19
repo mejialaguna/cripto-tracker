@@ -1,6 +1,8 @@
 import {
   backtestModel,
   LOGISTIC_VERSION,
+  predictWithLogistic,
+  PRIOR_VERSION,
   walkForwardEdge,
   walkForwardModel,
 } from './model-backtest';
@@ -52,6 +54,11 @@ describe('backtestModel', () => {
     expect(Number.isFinite(logistic?.logLoss ?? NaN)).toBe(true);
     const majority = result.models.find((e) => e.model === 'baseline-majority');
     expect(majority?.logLoss).toBeNull();
+
+    // The class-prior baseline is the probabilistic yardstick for the gate's
+    // log-loss half, so it carries a numeric log-loss (unlike label baselines).
+    const prior = result.models.find((e) => e.model === PRIOR_VERSION);
+    expect(typeof prior?.logLoss).toBe('number');
   });
 
   it('is deterministic across runs', () => {
@@ -97,5 +104,28 @@ describe('walkForwardModel', () => {
     expect(edge.foldsWonBalanced).toBeLessThanOrEqual(5);
     expect(typeof edge.meanBalancedDelta).toBe('number');
     expect(typeof edge.meanRawDelta).toBe('number');
+  });
+});
+
+describe('predictWithLogistic', () => {
+  it('returns null when history is too thin to train', () => {
+    expect(predictWithLogistic(wave(40))).toBeNull();
+  });
+
+  it('predicts a next-hour direction with a valid probability distribution', () => {
+    const prediction = predictWithLogistic(wave(600));
+
+    expect(prediction).not.toBeNull();
+    if (prediction === null) {
+      return;
+    }
+    expect(['up', 'flat', 'down']).toContain(prediction.predictedClass);
+
+    const { up, flat, down } = prediction.probabilities;
+    expect(up + flat + down).toBeCloseTo(1, 10);
+    // The reported class is the argmax of the distribution.
+    expect(prediction.probabilities[prediction.predictedClass]).toBe(
+      Math.max(up, flat, down),
+    );
   });
 });

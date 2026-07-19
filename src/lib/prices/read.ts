@@ -30,6 +30,7 @@ export type Candle = {
   high: number;
   low: number;
   close: number;
+  avgVolume: number | null;
   sampleCount: number;
   completeness: number;
 };
@@ -121,6 +122,7 @@ async function aggregate(
       high: sql<string>`max(${priceObservations.price})`,
       low: sql<string>`min(${priceObservations.price})`,
       close: sql<string>`(array_agg(${priceObservations.price} ORDER BY ${priceObservations.bucketTs} DESC))[1]`,
+      avgVolume: sql<string | null>`avg(${priceObservations.volume24h})`,
       sampleCount: sql<number>`count(*)::int`,
     })
     .from(priceObservations)
@@ -144,6 +146,7 @@ async function aggregate(
     high: Number(row.high),
     low: Number(row.low),
     close: Number(row.close),
+    avgVolume: toNumberOrNull(row.avgVolume),
     sampleCount: row.sampleCount,
     completeness: Math.min(1, row.sampleCount / expectedHours),
   }));

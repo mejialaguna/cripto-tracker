@@ -18,6 +18,9 @@ import type { Direction } from './baselines';
 
 const HOUR_MS = 60 * 60 * 1000;
 
+/** Trailing window the majority baseline trains on (7 days). Spec §12.3 open. */
+export const MAJORITY_WINDOW_HOURS = 168;
+
 /** Canonical `model_version` identifiers for the three baselines (spec §5). */
 export const BASELINE_VERSIONS = {
   flat: 'baseline-flat',

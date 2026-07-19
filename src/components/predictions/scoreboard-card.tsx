@@ -1,29 +1,9 @@
 import type { ReactNode } from 'react';
 
 import { formatUpdated } from '@/lib/format';
-import type { Direction } from '@/lib/predictions/baselines';
 import type { CoinScoreboard } from '@/lib/predictions/read';
 
-const DIRECTION_STYLE: Record<Direction, { textClass: string; arrow: string }> =
-  {
-    up: { textClass: 'text-up', arrow: '▲' },
-    down: { textClass: 'text-down', arrow: '▼' },
-    flat: { textClass: 'text-faint', arrow: '◆' },
-  };
-
-/** Drop the `baseline-` prefix for display — the card already says "baselines". */
-function modelLabel(modelVersion: string): string {
-  return modelVersion.replace(/^baseline-/, '');
-}
-
-function DirectionBadge({ direction }: { direction: Direction }): ReactNode {
-  const { textClass, arrow } = DIRECTION_STYLE[direction];
-  return (
-    <span className={`font-mono ${textClass}`}>
-      <span aria-hidden='true'>{arrow}</span> {direction}
-    </span>
-  );
-}
+import { DirectionBadge, modelLabel } from './direction';
 
 type ScoreboardCardProps = {
   coin: CoinScoreboard;

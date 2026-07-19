@@ -7,12 +7,14 @@ import { notFound } from 'next/navigation';
 import { PriceChart } from '@/components/market/price-chart';
 import { RangeToggle } from '@/components/market/range-toggle';
 import { trendStyle } from '@/components/market/trend';
+import { CoinForecastCard } from '@/components/predictions/coin-forecast-card';
 import {
   formatCompactUsd,
   formatPercent,
   formatPrice,
   formatUpdated,
 } from '@/lib/format';
+import { getCoinForecast } from '@/lib/predictions/read';
 import { getCoinDetail, parseRange } from '@/lib/prices/detail';
 
 import type { Metadata } from 'next';
@@ -53,6 +55,7 @@ export default async function CoinPage({
   }
 
   const { coin, history, changePct, missingHours } = detail;
+  const forecast = await getCoinForecast(coin.assetId);
   const { color, textClass, arrow } = trendStyle(changePct);
   const prices = history.map((point) => point.price);
   const high = prices.length > 0 ? Math.max(...prices) : null;
@@ -115,6 +118,8 @@ export default async function CoinPage({
         <Stat label='Mkt Cap' value={formatCompactUsd(coin.marketCap)} />
         <Stat label='Vol 24h' value={formatCompactUsd(coin.volume24h)} />
       </section>
+
+      <CoinForecastCard forecast={forecast} />
 
       <footer className='mt-8 border-t border-line pt-4 font-mono text-[11px] leading-relaxed text-faint'>
         Updated {formatUpdated(coin.bucketTs)} ·{' '}

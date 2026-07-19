@@ -19,6 +19,11 @@ export type Direction = 'up' | 'flat' | 'down';
  */
 export const DEFAULT_DEAD_BAND = 0.0005;
 
+/** Fractional return from `from` to `to` (e.g. 100 → 110 is 0.1). */
+export function returnFraction(from: number, to: number): number {
+  return to / from - 1;
+}
+
 /**
  * Bucket a fractional return (e.g. 0.012 = +1.2%) into a direction with a
  * symmetric dead-band: |return| ≤ deadBand → 'flat'. `deadBand` is expected

@@ -1,4 +1,5 @@
 import { env } from '@/env';
+import { runPredictionCycle } from '@/lib/predictions/cycle';
 import { collectPrices } from '@/lib/prices/collect';
 
 import { isAuthorized } from './auth';
@@ -19,7 +20,13 @@ export async function GET(request: Request): Promise<Response> {
 
   try {
     const result = await collectPrices();
-    return Response.json(result);
+    // Predictions are secondary to collection: a failure here must not fail the
+    // collection or its ingestion run, so it is isolated to a status flag.
+    const predictionsStatus = await runPredictionCycle(result.bucketTs).then(
+      () => 'ok' as const,
+      () => 'failed' as const,
+    );
+    return Response.json({ ...result, predictions: predictionsStatus });
   } catch {
     return Response.json({ error: 'collection_failed' }, { status: 500 });
   }

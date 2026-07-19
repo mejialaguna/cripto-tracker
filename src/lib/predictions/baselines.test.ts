@@ -4,7 +4,16 @@ import {
   predictFlat,
   predictMajority,
   predictPersistence,
+  returnFraction,
 } from './baselines';
+
+describe('returnFraction', () => {
+  it('computes the fractional change between two prices', () => {
+    expect(returnFraction(100, 110)).toBeCloseTo(0.1, 6);
+    expect(returnFraction(100, 90)).toBeCloseTo(-0.1, 6);
+    expect(returnFraction(100, 100)).toBe(0);
+  });
+});
 
 describe('classifyReturn', () => {
   it('classifies moves beyond the dead-band', () => {

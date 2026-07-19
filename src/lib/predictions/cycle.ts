@@ -8,6 +8,7 @@ import { TRACKED_COINS } from '@/lib/prices/tracked-coins';
 import {
   BASELINE_VERSIONS,
   buildBaselinePredictions,
+  MAJORITY_WINDOW_HOURS,
   scorePrediction,
 } from './predict';
 
@@ -21,9 +22,6 @@ import type { ObservedPrice } from './predict';
 
 const HOUR_MS = 60 * 60 * 1000;
 const QUOTE = 'usd';
-
-/** Trailing window the majority baseline trains on (7 days). Spec §12.3 open. */
-const MAJORITY_WINDOW_HOURS = 168;
 
 /** USDT is a stablecoin (~$1) — direction is degenerate, so exclude it (spec §1). */
 const EXCLUDED_COINGECKO_IDS = new Set<string>(['tether']);

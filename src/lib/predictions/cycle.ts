@@ -10,6 +10,7 @@ import { LOGISTIC_VERSION, predictWithLogistic } from './model-backtest';
 import {
   BASELINE_VERSIONS,
   buildBaselinePredictions,
+  isPredictable,
   MAJORITY_WINDOW_HOURS,
   scorePrediction,
 } from './predict';
@@ -24,9 +25,6 @@ import type { ObservedPrice } from './predict';
 
 const HOUR_MS = 60 * 60 * 1000;
 const QUOTE = 'usd';
-
-/** USDT is a stablecoin (~$1) — direction is degenerate, so exclude it (spec §1). */
-const EXCLUDED_COINGECKO_IDS = new Set<string>(['tether']);
 
 /** The logistic trains on all collected history, not just the baseline window. */
 const HISTORY_START = new Date(0);
@@ -182,7 +180,7 @@ export async function runPredictionCycle(bucketTs: Date): Promise<void> {
   );
 
   for (const coin of TRACKED_COINS) {
-    if (EXCLUDED_COINGECKO_IDS.has(coin.coingeckoId)) {
+    if (!isPredictable(coin.coingeckoId)) {
       continue;
     }
     const assetId = assetIdByCoingeckoId.get(coin.coingeckoId);

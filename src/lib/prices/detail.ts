@@ -35,6 +35,21 @@ export function parseRange(value: string | string[] | undefined): CoinRange {
   return raw === '7d' || raw === '30d' || raw === '90d' ? raw : '30d';
 }
 
+/** Hourly points for 7d, daily closes for the longer ranges. */
+async function getHistory(
+  assetId: number,
+  range: CoinRange,
+  from: Date,
+  to: Date,
+): Promise<HistoryPoint[]> {
+  if (range === '7d') {
+    const points = await getHourlyRange(assetId, from, to);
+    return points.map((point) => ({ ts: point.bucketTs, price: point.price }));
+  }
+  const candles = await getDailySeries(assetId, from, to);
+  return candles.map((candle) => ({ ts: candle.period, price: candle.close }));
+}
+
 /**
  * Assemble one coin's detail view: metadata + a price series for the window
  * (hourly for 7d, daily close for 30d/90d), the window change, and the hourly
@@ -55,16 +70,10 @@ export async function getCoinDetail(
   const to = new Date();
   const from = new Date(to.getTime() - RANGE_DAYS[range] * DAY_MS);
 
-  const history: HistoryPoint[] =
-    range === '7d'
-      ? (await getHourlyRange(coin.assetId, from, to)).map((point) => ({
-          ts: point.bucketTs,
-          price: point.price,
-        }))
-      : (await getDailySeries(coin.assetId, from, to)).map((candle) => ({
-          ts: candle.period,
-          price: candle.close,
-        }));
+  const [history, gaps] = await Promise.all([
+    getHistory(coin.assetId, range, from, to),
+    getGapReport(coin.assetId, from, to),
+  ]);
 
   const baseline = history[0];
   const changePct =
@@ -72,7 +81,5 @@ export async function getCoinDetail(
       ? ((coin.price - baseline.price) / baseline.price) * 100
       : null;
 
-  const missingHours = (await getGapReport(coin.assetId, from, to)).length;
-
-  return { coin, range, history, changePct, missingHours };
+  return { coin, range, history, changePct, missingHours: gaps.length };
 }

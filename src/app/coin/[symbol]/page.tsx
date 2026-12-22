@@ -3,7 +3,6 @@ import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
-
 import { PriceChart } from '@/components/market/price-chart';
 import { RangeToggle } from '@/components/market/range-toggle';
 import { trendStyle } from '@/components/market/trend';
@@ -14,6 +13,7 @@ import {
   formatPrice,
   formatUpdated,
 } from '@/lib/format';
+import { isPredictable } from '@/lib/predictions/predict';
 import { getCoinForecast } from '@/lib/predictions/read';
 import { getCoinDetail, parseRange } from '@/lib/prices/detail';
 
@@ -37,7 +37,9 @@ export async function generateMetadata({
 function Stat({ label, value }: { label: string; value: string }): ReactNode {
   return (
     <div className='rounded-lg border border-line bg-surface p-4'>
-      <p className='text-[10px] uppercase tracking-widest text-faint'>{label}</p>
+      <p className='text-[10px] uppercase tracking-widest text-faint'>
+        {label}
+      </p>
       <p className='mt-1 font-mono text-lg tabular-nums text-ink'>{value}</p>
     </div>
   );
@@ -55,7 +57,8 @@ export default async function CoinPage({
   }
 
   const { coin, history, changePct, missingHours } = detail;
-  const forecast = await getCoinForecast(coin.assetId);
+  const predictable = isPredictable(coin.coingeckoId);
+  const forecast = predictable ? await getCoinForecast(coin.assetId) : null;
   const { color, textClass, arrow } = trendStyle(changePct);
   const prices = history.map((point) => point.price);
   const high = prices.length > 0 ? Math.max(...prices) : null;
@@ -119,7 +122,7 @@ export default async function CoinPage({
         <Stat label='Vol 24h' value={formatCompactUsd(coin.volume24h)} />
       </section>
 
-      <CoinForecastCard forecast={forecast} />
+      {predictable && <CoinForecastCard forecast={forecast} />}
 
       <footer className='mt-8 border-t border-line pt-4 font-mono text-[11px] leading-relaxed text-faint'>
         Updated {formatUpdated(coin.bucketTs)} ·{' '}

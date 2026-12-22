@@ -4,9 +4,6 @@ import { config } from 'dotenv';
 // modules whose transitive `@/env` import validates env at load time.
 config({ path: '.env.local' });
 
-/** USDT is a stablecoin (~$1) — direction is degenerate, so exclude it (spec §1). */
-const EXCLUDED_COINGECKO_IDS = new Set<string>(['tether']);
-
 const STRONGEST_BASELINE = 'baseline-majority';
 
 function formatPct(value: number | null): string {
@@ -31,6 +28,7 @@ async function main(): Promise<void> {
   const { getHourlyRange } = await import('@/lib/prices/read');
   const { walkForwardModel, walkForwardEdge, LOGISTIC_VERSION, PRIOR_VERSION } =
     await import('./model-backtest');
+  const { isPredictable } = await import('./predict');
 
   const assetRows = await db
     .select({
@@ -56,7 +54,7 @@ async function main(): Promise<void> {
   );
 
   for (const asset of assetRows) {
-    if (EXCLUDED_COINGECKO_IDS.has(asset.coingeckoId)) {
+    if (!isPredictable(asset.coingeckoId)) {
       continue;
     }
 
@@ -68,7 +66,9 @@ async function main(): Promise<void> {
     );
 
     if (result.folds.length === 0) {
-      console.log('  (not enough labeled history for walk-forward folds yet)\n');
+      console.log(
+        '  (not enough labeled history for walk-forward folds yet)\n',
+      );
       continue;
     }
 

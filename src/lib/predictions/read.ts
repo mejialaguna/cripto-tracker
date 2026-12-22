@@ -1,10 +1,15 @@
-import { desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 
 import { db } from '@/lib/db/client';
 import { assets, predictions } from '@/lib/db/schema';
 import { getHourlyRange } from '@/lib/prices/read';
 
-import { buildCoinForecast } from './forecast';
+import {
+  buildCoinForecast,
+  forecastAsOf,
+  VOLATILITY_WINDOW_HOURS,
+} from './forecast';
+import { LOGISTIC_VERSION } from './model-backtest';
 
 import type { Direction } from './baselines';
 import type { CoinForecast } from './forecast';
@@ -19,8 +24,8 @@ import type { CoinForecast } from './forecast';
 
 const RECENT_PER_COIN = 9;
 
-/** The forecast trains on all collected history, mirroring the hourly loop. */
-const FORECAST_HISTORY_START = new Date(0);
+const HOUR_MS = 60 * 60 * 1000;
+const QUOTE = 'usd';
 
 export type ModelScore = {
   modelVersion: string;
@@ -131,14 +136,60 @@ export async function getScoreboard(): Promise<CoinScoreboard[]> {
 }
 
 /**
- * The shadow logistic's current hour-ahead forecast for one coin, computed from
- * its hourly history (`forecast.ts`). Returns null when the trailing window is
- * too gappy to build features — an honest "no prediction" until continuous
- * collection resumes. Reads `price_observations`; never touches `predictions`.
+ * The shadow logistic's latest hour-ahead forecast for one coin. Reads the row
+ * the hourly loop stored, so a page view never trains a model and the card
+ * agrees with the scoreboard. Null when the loop has stored nothing recent — an
+ * honest "no prediction" until it does.
  */
 export async function getCoinForecast(
   assetId: number,
 ): Promise<CoinForecast | null> {
-  const series = await getHourlyRange(assetId, FORECAST_HISTORY_START, new Date());
-  return buildCoinForecast(series);
+  const [row] = await db
+    .select({
+      targetHour: predictions.targetBucketTs,
+      basePrice: predictions.basePrice,
+      direction: predictions.predictedClass,
+      probUp: predictions.probUp,
+      probFlat: predictions.probFlat,
+      probDown: predictions.probDown,
+    })
+    .from(predictions)
+    .where(
+      and(
+        eq(predictions.modelVersion, LOGISTIC_VERSION),
+        eq(predictions.assetId, assetId),
+        eq(predictions.quoteCurrency, QUOTE),
+      ),
+    )
+    .orderBy(desc(predictions.targetBucketTs))
+    .limit(1);
+  if (
+    row === undefined ||
+    row.probUp === null ||
+    row.probFlat === null ||
+    row.probDown === null
+  ) {
+    return null;
+  }
+
+  const asOf = forecastAsOf(row.targetHour);
+  const recent = await getHourlyRange(
+    assetId,
+    new Date(asOf.getTime() - VOLATILITY_WINDOW_HOURS * HOUR_MS),
+    asOf,
+  );
+  return buildCoinForecast(
+    {
+      targetHour: row.targetHour,
+      basePrice: Number(row.basePrice),
+      direction: row.direction,
+      probabilities: {
+        up: Number(row.probUp),
+        flat: Number(row.probFlat),
+        down: Number(row.probDown),
+      },
+    },
+    recent,
+    new Date(),
+  );
 }

@@ -1,6 +1,7 @@
 import {
   buildBaselinePredictions,
   hourlyReturns,
+  isPredictable,
   scorePrediction,
 } from './predict';
 
@@ -101,5 +102,12 @@ describe('scorePrediction', () => {
       actualClass: 'flat',
       correct: true,
     });
+  });
+});
+
+describe('isPredictable', () => {
+  it('excludes the stablecoin and keeps the other coins', () => {
+    expect(isPredictable('tether')).toBe(false);
+    expect(isPredictable('bitcoin')).toBe(true);
   });
 });

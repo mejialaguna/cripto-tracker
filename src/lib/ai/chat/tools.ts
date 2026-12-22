@@ -13,7 +13,16 @@ import type { ChatSource } from './contract';
  * the app: the model picks a tool and explains the result, it does no math.
  */
 
-const SIGNIFICANT_DIGITS = 8;
+/**
+ * Rounded to what a visitor should read, so the model copies instead of rounding
+ * (it once turned 63697.285 into 63,698). Values below 1 are USDT and XRP prices
+ * and probabilities; they keep 4 decimals, like prices on the pages.
+ */
+function roundForReading(value: number): number {
+  const size = Math.abs(value);
+  const decimals = size >= 10_000 ? 0 : size >= 1 ? 2 : 4;
+  return Number(value.toFixed(decimals));
+}
 
 const coinInput = z.object({
   symbol: z
@@ -32,12 +41,10 @@ const forecastInput = z.object({
     .describe('Ticker of a coin with predictions.'),
 });
 
-/** Compact JSON. Long float tails cost tokens and invite misquotes. */
+/** Compact JSON for the model, with every number already rounded. */
 export function toToolResult(value: unknown): string {
   return JSON.stringify(value, (_key, field: unknown) =>
-    typeof field === 'number'
-      ? Number(field.toPrecision(SIGNIFICANT_DIGITS))
-      : field,
+    typeof field === 'number' ? roundForReading(field) : field,
   );
 }
 

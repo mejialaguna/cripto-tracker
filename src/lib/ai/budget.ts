@@ -1,0 +1,115 @@
+import { env } from '@/env';
+
+import {
+  countVisitorQuestion,
+  markUsageFailed,
+  openUsage,
+  releaseSpend,
+  reserveSpend,
+  settleUsage,
+} from './ledger';
+import { costMicroUsd } from './pricing';
+
+import type { AiModel, TokenUsage } from './pricing';
+
+/**
+ * The one gate every AI call goes through: chat, embeddings, scheduled reports,
+ * and shadow models. All of them draw on the same daily dollar cap.
+ */
+
+const MICRO_USD_PER_USD = 1_000_000;
+
+export type AiCall = {
+  /** What the call is for, e.g. `chat`. Recorded for the cost breakdown. */
+  feature: string;
+  model: AiModel;
+  /** Upper bounds, not guesses: together they set the most this call can cost. */
+  maxInputTokens: number;
+  /** Must equal the `max_tokens` sent to the provider. */
+  maxOutputTokens: number;
+};
+
+/** Thrown before any money is spent; callers show a "done for today" state. */
+export class DailyBudgetReachedError extends Error {
+  constructor() {
+    super('Daily AI budget reached');
+    this.name = 'DailyBudgetReachedError';
+  }
+}
+
+/** Caps reset at midnight UTC, matching the UTC price buckets. */
+function utcDay(now: Date): string {
+  return now.toISOString().slice(0, 10);
+}
+
+/**
+ * Reserve a call's worst-case cost, run it, then swap the reservation for the
+ * real cost. If the call fails, or its cost can't be recorded, the reservation
+ * stands: the day may end early, but the cap is never passed unknowingly.
+ *
+ * Wrap each model request separately, including every step of an agent loop, and
+ * turn off the client's automatic retries (each retry can be billed).
+ */
+export async function withDailyBudget<T>(
+  call: AiCall,
+  run: () => Promise<{ result: T; usage: TokenUsage }>,
+): Promise<T> {
+  const day = utcDay(new Date());
+  const reservedMicroUsd = costMicroUsd(call.model, {
+    inputTokens: call.maxInputTokens,
+    outputTokens: call.maxOutputTokens,
+  });
+  const capMicroUsd = Math.floor(env.AI_DAILY_CAP_USD * MICRO_USD_PER_USD);
+
+  if (!(await reserveSpend(day, reservedMicroUsd, capMicroUsd))) {
+    throw new DailyBudgetReachedError();
+  }
+
+  let id: number;
+  try {
+    id = await openUsage({
+      day,
+      feature: call.feature,
+      model: call.model,
+      reservedMicroUsd,
+    });
+  } catch (error) {
+    // Nothing was sent to the provider, so the money goes back.
+    await releaseSpend(day, reservedMicroUsd).catch(() => undefined);
+    throw error;
+  }
+
+  let outcome: { result: T; usage: TokenUsage };
+  try {
+    outcome = await run();
+  } catch (error) {
+    // Best effort: the provider's error matters more than the status label.
+    await markUsageFailed(id).catch(() => undefined);
+    throw error;
+  }
+
+  try {
+    await settleUsage({
+      id,
+      day,
+      reservedMicroUsd,
+      actualMicroUsd: costMicroUsd(call.model, outcome.usage),
+      usage: outcome.usage,
+    });
+  } catch {
+    // The answer is already paid for, so return it. The row stays `reserved`.
+  }
+  return outcome.result;
+}
+
+/**
+ * Count one question against a visitor's daily allowance. False means they have
+ * used it up. `visitorId` must already be anonymous; never pass a raw IP.
+ */
+export function takeVisitorQuestion(visitorId: string): Promise<boolean> {
+  return countVisitorQuestion(
+    utcDay(new Date()),
+    visitorId,
+    env.AI_VISITOR_DAILY_QUESTIONS,
+  );
+}

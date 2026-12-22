@@ -21,6 +21,11 @@ const schema = z.object({
   CRON_SECRET: z.string().min(1),
   // Optional: only the backfill job needs it; the hourly collector is keyless.
   COINGECKO_API_KEY: z.string().min(1).optional(),
+  // Hard ceiling on all AI spend per UTC day, in US dollars. 0 turns AI off, and
+  // so does a blank value: a half-filled setting must not allow spending.
+  AI_DAILY_CAP_USD: z.coerce.number().finite().nonnegative().default(1),
+  // AI questions one visitor may ask per UTC day.
+  AI_VISITOR_DAILY_QUESTIONS: z.coerce.number().int().nonnegative().default(10),
 
   // --- Public / client-safe (must start with NEXT_PUBLIC_) ---
   NEXT_PUBLIC_APP_URL: z.string().url().default('http://localhost:3000'),

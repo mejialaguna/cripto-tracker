@@ -4,9 +4,6 @@ import { config } from 'dotenv';
 // modules whose transitive `@/env` import validates env at load time.
 config({ path: '.env.local' });
 
-/** USDT is a stablecoin (~$1) — direction is degenerate, so exclude it (spec §1). */
-const EXCLUDED_COINGECKO_IDS = new Set<string>(['tether']);
-
 /** Enough scored hours before a per-coin edge is worth reading (spec §7/§11). */
 const THIN_DATA_HOURS = 30;
 
@@ -25,6 +22,7 @@ async function main(): Promise<void> {
   const { assets } = await import('@/lib/db/schema');
   const { getHourlyRange } = await import('@/lib/prices/read');
   const { backtestSeries } = await import('./backtest');
+  const { isPredictable } = await import('./predict');
 
   const assetRows = await db
     .select({
@@ -45,7 +43,7 @@ async function main(): Promise<void> {
   );
 
   for (const asset of assetRows) {
-    if (EXCLUDED_COINGECKO_IDS.has(asset.coingeckoId)) {
+    if (!isPredictable(asset.coingeckoId)) {
       continue;
     }
 

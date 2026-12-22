@@ -58,18 +58,6 @@ npm run db:backfill
 Do this after the hourly job has run once in the current hour, so that hour keeps
 the price from its start.
 
-One-time cleanup: in July 2026 the hourly job saved prices under the hour before
-the right one. Those 12 rows can be removed in the Neon SQL editor. Look first, and delete
-only if the count is 12:
-
-```sql
-SELECT count(*) FROM price_observations
-WHERE provider_ts >= bucket_ts + interval '1 hour';
-
-DELETE FROM price_observations
-WHERE provider_ts >= bucket_ts + interval '1 hour';
-```
-
 ## 5. Before adding an AI key
 
 Set a monthly spend limit in the AI provider's own console. The daily cap in

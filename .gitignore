@@ -38,12 +38,9 @@ yarn-error.log*
 .idea
 *.tsbuildinfo
 
-# claude code + graphify — kept local, not tracked for this project
+# claude code — kept local, not tracked for this project
 .claude/
 CLAUDE.md
-graphify-out/
-graphify-tools/
-.graphifyignore
 
 # ripgrep search-tuning — local, not tracked
 .rgignore

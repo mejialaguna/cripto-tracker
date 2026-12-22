@@ -35,7 +35,7 @@ export function ScoreboardCard({
           </div>
         </div>
         <span className='rounded-full border border-line bg-surface-2 px-2 py-0.5 font-mono text-[10px] uppercase tracking-widest text-faint'>
-          Baselines
+          Shadow test
         </span>
       </header>
 
@@ -67,7 +67,7 @@ export function ScoreboardCard({
       {!anyScored && (
         <p className='rounded-lg border border-dashed border-line bg-surface-2/50 p-3 font-mono text-xs leading-relaxed text-muted'>
           No calls scored yet. Each prediction is graded one hour later, when
-          its target hour closes — accuracy fills in after the next collections.
+          its target hour arrives — accuracy fills in after the next collections.
         </p>
       )}
 

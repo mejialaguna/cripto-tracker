@@ -1,0 +1,123 @@
+import { and, eq, sql } from 'drizzle-orm';
+
+import { db } from '@/lib/db/client';
+import { aiDailyCounters, aiUsage } from '@/lib/db/schema';
+
+import type { AiModel, TokenUsage } from './pricing';
+
+/**
+ * Database side of the AI caps. `budget.ts` owns the rules; this module only
+ * moves the counters. The HTTP driver has no interactive transactions, so the
+ * check and the increment have to be one statement.
+ */
+
+const SPEND_KEY = 'spend';
+
+/**
+ * Add `amount` to a daily counter only if the total stays within `cap`. Postgres
+ * locks the row for the upsert, so parallel callers are checked one at a time.
+ * Returns false, changing nothing, when it would go over.
+ */
+async function addWithinCap(
+  day: string,
+  key: string,
+  amount: number,
+  cap: number,
+): Promise<boolean> {
+  // The conflict branch checks the running total; the day's first insert has no
+  // total to check, so an amount over the cap must be refused here.
+  if (amount > cap) {
+    return false;
+  }
+
+  const rows = await db
+    .insert(aiDailyCounters)
+    .values({ day, key, amount })
+    .onConflictDoUpdate({
+      target: [aiDailyCounters.day, aiDailyCounters.key],
+      set: { amount: sql`${aiDailyCounters.amount} + excluded.amount` },
+      setWhere: sql`${aiDailyCounters.amount} + excluded.amount <= ${cap}`,
+    })
+    .returning({ amount: aiDailyCounters.amount });
+  return rows.length > 0;
+}
+
+export function reserveSpend(
+  day: string,
+  microUsd: number,
+  capMicroUsd: number,
+): Promise<boolean> {
+  return addWithinCap(day, SPEND_KEY, microUsd, capMicroUsd);
+}
+
+export function countVisitorQuestion(
+  day: string,
+  visitorId: string,
+  maxQuestions: number,
+): Promise<boolean> {
+  return addWithinCap(day, `visitor:${visitorId}`, 1, maxQuestions);
+}
+
+export async function openUsage(entry: {
+  day: string;
+  feature: string;
+  model: AiModel;
+  reservedMicroUsd: number;
+}): Promise<number> {
+  const [row] = await db
+    .insert(aiUsage)
+    .values(entry)
+    .returning({ id: aiUsage.id });
+  if (!row) {
+    throw new Error('Failed to open AI usage row');
+  }
+  return row.id;
+}
+
+/** Builds, but does not run, a change to the day's spend total. */
+// eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- Drizzle's builder type is only practical to infer
+function changeSpend(day: string, microUsd: number) {
+  return db
+    .update(aiDailyCounters)
+    .set({ amount: sql`${aiDailyCounters.amount} + ${microUsd}::bigint` })
+    .where(
+      and(eq(aiDailyCounters.day, day), eq(aiDailyCounters.key, SPEND_KEY)),
+    );
+}
+
+/** Give back a reservation for a call that never reached the provider. */
+export async function releaseSpend(
+  day: string,
+  microUsd: number,
+): Promise<void> {
+  await changeSpend(day, -microUsd);
+}
+
+/**
+ * Replace a call's reservation with its real cost. The batch is one database
+ * transaction, so the day's total and the call's row can't disagree.
+ */
+export async function settleUsage(entry: {
+  id: number;
+  day: string;
+  reservedMicroUsd: number;
+  actualMicroUsd: number;
+  usage: TokenUsage;
+}): Promise<void> {
+  await db.batch([
+    changeSpend(entry.day, entry.actualMicroUsd - entry.reservedMicroUsd),
+    db
+      .update(aiUsage)
+      .set({
+        status: 'settled',
+        actualMicroUsd: entry.actualMicroUsd,
+        inputTokens: entry.usage.inputTokens,
+        outputTokens: entry.usage.outputTokens,
+      })
+      .where(eq(aiUsage.id, entry.id)),
+  ]);
+}
+
+export async function markUsageFailed(id: number): Promise<void> {
+  await db.update(aiUsage).set({ status: 'failed' }).where(eq(aiUsage.id, id));
+}

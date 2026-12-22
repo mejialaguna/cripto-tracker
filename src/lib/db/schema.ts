@@ -1,5 +1,7 @@
 import {
+  bigint,
   boolean,
+  date,
   integer,
   jsonb,
   numeric,
@@ -145,4 +147,44 @@ export const modelVersions = pgTable('model_versions', {
     .notNull()
     .default('shadow'),
   notes: text('notes'),
+});
+
+/**
+ * Running daily totals behind the AI caps, one row per (UTC day, key): `spend`
+ * holds micro-USD (millionths of a dollar) across every AI feature, and
+ * `visitor:<id>` holds that visitor's question count. A cap check is a single
+ * conditional upsert on this row, so concurrent requests can't both take the
+ * last of the budget (`src/lib/ai/ledger.ts`).
+ */
+export const aiDailyCounters = pgTable(
+  'ai_daily_counters',
+  {
+    day: date('day', { mode: 'string' }).notNull(),
+    key: text('key').notNull(),
+    amount: bigint('amount', { mode: 'number' }).notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.day, table.key] })],
+);
+
+/**
+ * One row per AI call: what was reserved before it ran and what it really cost.
+ * A row left `reserved` or `failed` still counts at its reserved amount, since
+ * the provider may have billed a call we never got an answer from.
+ */
+export const aiUsage = pgTable('ai_usage', {
+  id: integer('id').primaryKey().generatedAlwaysAsIdentity(),
+  day: date('day', { mode: 'string' }).notNull(),
+  feature: text('feature').notNull(),
+  model: text('model').notNull(),
+  status: text('status')
+    .$type<'reserved' | 'settled' | 'failed'>()
+    .notNull()
+    .default('reserved'),
+  reservedMicroUsd: bigint('reserved_micro_usd', { mode: 'number' }).notNull(),
+  actualMicroUsd: bigint('actual_micro_usd', { mode: 'number' }),
+  inputTokens: integer('input_tokens'),
+  outputTokens: integer('output_tokens'),
+  createdAt: timestamp('created_at', { withTimezone: true })
+    .notNull()
+    .defaultNow(),
 });

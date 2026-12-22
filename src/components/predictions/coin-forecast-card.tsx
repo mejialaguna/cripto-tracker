@@ -50,8 +50,8 @@ export function CoinForecastCard({
 
       {forecast === null ? (
         <p className='font-mono text-xs leading-relaxed text-muted'>
-          Not enough recent hourly data to predict yet. Forecasts resume once the
-          collector runs continuously.
+          Not enough recent hourly data to predict yet. Forecasts resume once
+          the collector runs continuously.
         </p>
       ) : (
         <>
@@ -75,9 +75,7 @@ export function CoinForecastCard({
                 key={direction}
                 className='flex items-center gap-2 font-mono text-xs'
               >
-                <span
-                  className={`w-9 ${DIRECTION_STYLE[direction].textClass}`}
-                >
+                <span className={`w-9 ${DIRECTION_STYLE[direction].textClass}`}>
                   {DIRECTION_LABEL[direction]}
                 </span>
                 <span className='h-1.5 flex-1 overflow-hidden rounded-full bg-surface-2'>
@@ -110,8 +108,7 @@ export function CoinForecastCard({
           </div>
 
           <p className='font-mono text-[11px] leading-relaxed text-faint'>
-            Model read as of {formatUpdated(forecast.asOf)} · live updates resume
-            when the collector runs continuously.
+            Model read as of {formatUpdated(forecast.asOf)}.
           </p>
         </>
       )}

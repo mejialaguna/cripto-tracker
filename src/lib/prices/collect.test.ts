@@ -1,27 +1,33 @@
 /**
  * @jest-environment node
  */
-import { latestClosedHour, toObservationRow } from './collect';
+import { marketChartToRows } from './backfill';
+import { hourBucket, toObservationRow } from './collect';
 
 import type { PriceObservation } from './coingecko';
 
-describe('latestClosedHour', () => {
-  it('returns the start of the previous hour mid-hour', () => {
-    expect(
-      latestClosedHour(new Date('2026-07-18T22:37:41.000Z')).toISOString(),
-    ).toBe('2026-07-18T21:00:00.000Z');
+describe('hourBucket', () => {
+  it('returns the start of the current hour mid-hour', () => {
+    expect(hourBucket(new Date('2026-07-18T22:37:41.000Z')).toISOString()).toBe(
+      '2026-07-18T22:00:00.000Z',
+    );
   });
 
-  it('treats an exact hour boundary as that hour just closed', () => {
-    expect(
-      latestClosedHour(new Date('2026-07-18T22:00:00.000Z')).toISOString(),
-    ).toBe('2026-07-18T21:00:00.000Z');
+  it('keeps an exact hour boundary', () => {
+    expect(hourBucket(new Date('2026-07-18T22:00:00.000Z')).toISOString()).toBe(
+      '2026-07-18T22:00:00.000Z',
+    );
   });
 
-  it('crosses the day boundary correctly', () => {
-    expect(
-      latestClosedHour(new Date('2026-07-18T00:12:00.000Z')).toISOString(),
-    ).toBe('2026-07-17T23:00:00.000Z');
+  it('files the same moment under the same hour as the backfill', () => {
+    const observedAt = new Date('2026-07-18T22:01:04.000Z');
+    const point = [[observedAt.getTime(), 100]];
+    const [row] = marketChartToRows(
+      { prices: point, market_caps: point, total_volumes: point },
+      1,
+    );
+
+    expect(row?.bucketTs).toEqual(hourBucket(observedAt));
   });
 });
 

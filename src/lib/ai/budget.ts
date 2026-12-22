@@ -1,4 +1,5 @@
 import { env } from '@/env';
+import { logError } from '@/lib/log';
 
 import {
   countVisitorQuestion,
@@ -96,8 +97,9 @@ export async function withDailyBudget<T>(
       actualMicroUsd: costMicroUsd(call.model, outcome.usage),
       usage: outcome.usage,
     });
-  } catch {
+  } catch (error) {
     // The answer is already paid for, so return it. The row stays `reserved`.
+    logError(`could not record the cost of AI call ${id}`, error);
   }
   return outcome.result;
 }

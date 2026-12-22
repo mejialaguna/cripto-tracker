@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import Link from 'next/link';
 
 import { CoinCard } from '@/components/market/coin-card';
+import { isChatEnabled } from '@/lib/ai/chat/enabled';
 import { formatUpdated } from '@/lib/format';
 import { getMarketOverview } from '@/lib/prices/overview';
 
@@ -53,6 +54,17 @@ export default async function Home(): Promise<ReactNode> {
           >
             Predictions →
           </Link>
+          {isChatEnabled() && (
+            <>
+              <span aria-hidden='true'>·</span>
+              <Link
+                href='/ask'
+                className='text-signal transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-signal'
+              >
+                Ask the AI →
+              </Link>
+            </>
+          )}
         </div>
       </header>
 

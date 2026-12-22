@@ -24,7 +24,7 @@ site will use the same one unless you create a second database in Neon.
 | ---------------------------- | -------- | --------------------------------------------- |
 | `DATABASE_URL`               | yes      | Neon pooled connection string                 |
 | `CRON_SECRET`                | yes      | New random value from `openssl rand -hex 32`  |
-| `AI_DAILY_CAP_USD`           | no       | Max AI spend per UTC day; default 1, 0 is off |
+| `AI_DAILY_CAP_USD`           | no       | Max AI spend per UTC day; default 2, 0 is off |
 | `AI_VISITOR_DAILY_QUESTIONS` | no       | AI questions per visitor per day; default 10  |
 
 No `NEXT_PUBLIC_` variable is needed. For the two AI limits, a blank value means 0;
@@ -76,5 +76,10 @@ Set a monthly spend limit in the AI provider's own console. The daily cap in
 `src/lib/ai/budget.ts` is the first guard, and the provider's limit is the backup
 if that code has a bug.
 
-The visitor limit and the limit on steps and answer length per question start
-working when the chat agent is built. Nothing calls an AI model before then.
+Then add `ANTHROPIC_API_KEY` in Vercel and redeploy. That turns on the chat at
+`/ask` and its link on the home page. Without the key, both stay off and nothing
+calls an AI model.
+
+Each question is limited to 4 model requests and 4,096 output tokens per request.
+Each visitor gets `AI_VISITOR_DAILY_QUESTIONS` questions per UTC day. To turn the
+chat off again, set `AI_DAILY_CAP_USD=0` or remove the key, then redeploy.

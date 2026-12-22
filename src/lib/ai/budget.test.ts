@@ -1,6 +1,8 @@
 /**
  * @jest-environment node
  */
+import { logError } from '@/lib/log';
+
 import {
   DailyBudgetReachedError,
   takeVisitorQuestion,
@@ -11,6 +13,7 @@ import * as ledger from './ledger';
 import type { AiCall } from './budget';
 
 jest.mock('./ledger');
+jest.mock('@/lib/log');
 // Fixed caps, so a value exported in the shell can't change the results.
 jest.mock('@/env', () => ({
   env: {
@@ -87,6 +90,7 @@ describe('withDailyBudget', () => {
     await expect(
       withDailyBudget(call, () => Promise.resolve({ result: 'hi', usage })),
     ).resolves.toBe('hi');
+    expect(logError).toHaveBeenCalledTimes(1);
   });
 
   it('gives the money back and does not run a call it cannot log', async () => {

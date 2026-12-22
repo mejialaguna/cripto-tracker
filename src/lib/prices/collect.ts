@@ -22,14 +22,14 @@ export type CollectResult = {
 };
 
 /**
- * Start of the latest *closed* UTC hour. At 22:37 the 22:00 hour is still open,
- * so the latest closed hour is 21:00 — the collector runs at the top of the hour
- * and records the spot price of the hour that just ended, labelled by its start.
+ * The hour bucket a price observed at `now` belongs to: the start of the current
+ * UTC hour. The collector runs just after the hour, so bucket 22:00 holds the
+ * price at about 22:00. The backfill floors its timestamps the same way, and the
+ * two must agree or returns are wrong wherever their rows meet.
  * Epoch 0 is aligned to a UTC hour boundary, so flooring to the hour is exact.
  */
-export function latestClosedHour(now: Date): Date {
-  const currentHourStart = Math.floor(now.getTime() / HOUR_MS) * HOUR_MS;
-  return new Date(currentHourStart - HOUR_MS);
+export function hourBucket(now: Date): Date {
+  return new Date(Math.floor(now.getTime() / HOUR_MS) * HOUR_MS);
 }
 
 /**
@@ -59,13 +59,13 @@ export function toObservationRow(
  * Collect current prices for the tracked coins into the canonical hourly series.
  * Opens an `ingestion_runs` row for provenance, upserts idempotently on the
  * composite PK (retries/overlaps can't duplicate a bucket, and the first write
- * after the hour closes — the most accurate close — wins), then finalises the
+ * in the hour — the one closest to its start — wins), then finalises the
  * run. On failure the run is marked `failed` and the error re-thrown so the
  * caller (the cron route) sees it. Uses the `neon-http` client: no interactive
  * transaction, since the run row is best-effort provenance, not an atomic gate.
  */
 export async function collectPrices(): Promise<CollectResult> {
-  const bucketTs = latestClosedHour(new Date());
+  const bucketTs = hourBucket(new Date());
 
   await db
     .insert(assets)

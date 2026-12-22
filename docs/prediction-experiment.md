@@ -40,7 +40,7 @@ predictor consumes. Nothing here needs new collection.
   `getGapReport(assetId, from, to)` for coverage gaps.
 - **Hourly cron** — `GET /api/cron/collect` → `collectPrices()`
   (`src/lib/prices/collect.ts`) runs at the top of each hour and records the
-  **latest _closed_ hour** (`latestClosedHour`). This is the natural place to
+  **price at the start of the current hour** (`hourBucket`). This is the natural place to
   hook "score last hour + predict next hour."
 - **Coins tracked** (`src/lib/prices/tracked-coins.ts`): BTC, ETH, SOL, USDT,
   BNB, XRP.
@@ -181,7 +181,7 @@ Candidate model (the "richer ML" you asked for):
 
 **Hourly (in / alongside the existing collect cron), after collection succeeds:**
 
-1. **Score:** the target hour that just closed now has an actual. For every
+1. **Score:** the target hour that just started now has an actual. For every
    `predictions` row with `target_bucket_ts == N` and null actual, fill
    `actual_price`, `actual_class`, `correct`.
 2. **Predict:** build features as-of hour _N_ for each coin, run every active

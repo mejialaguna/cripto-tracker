@@ -34,9 +34,9 @@ export default async function PredictionsPage(): Promise<ReactNode> {
           Prediction <span className='italic text-muted'>Scoreboard</span>
         </h1>
         <p className='mt-3 max-w-2xl font-mono text-xs leading-relaxed text-muted'>
-          Hour-ahead direction, scored out-of-sample. Only naive baselines run
-          so far — a richer model is kept <span className='text-ink'>only</span>{' '}
-          if it beats them per coin. When nothing does, this page says so.
+          Hour-ahead direction, scored out-of-sample. A logistic model runs in
+          shadow beside the naive baselines and is promoted{' '}
+          <span className='text-ink'>only</span> if it beats them per coin.
         </p>
       </header>
 

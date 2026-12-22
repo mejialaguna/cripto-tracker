@@ -12,6 +12,8 @@ npm run dev
 
 Open http://localhost:3000.
 
+To put the app online, follow [docs/deploy.md](docs/deploy.md).
+
 ## Scripts
 
 | Command                | What it does                             |

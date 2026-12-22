@@ -18,6 +18,8 @@ import type {
   ChatSource,
 } from '@/lib/ai/chat/contract';
 
+import { SAVED_EXAMPLE } from './saved-example';
+
 const SUGGESTIONS: readonly string[] = [
   'How is Bitcoin doing compared with its last 30 days?',
   'Which is more volatile right now, ETH or SOL?',
@@ -106,28 +108,7 @@ export function ChatPanel(): ReactNode {
         {entries.map((entry) => (
           <article key={entry.id} className='flex flex-col gap-3'>
             <Question text={entry.question} />
-            <div className='rounded-xl border border-line bg-surface p-5'>
-              <p className='whitespace-pre-wrap wrap-anywhere font-mono text-sm leading-relaxed text-ink'>
-                {entry.answer}
-              </p>
-              {entry.sources.length > 0 && (
-                <p className='mt-4 flex flex-wrap gap-x-4 gap-y-1 border-t border-line pt-3 font-mono text-[11px] text-faint'>
-                  <span>Data used:</span>
-                  {entry.sources.map((source) => (
-                    <Link
-                      key={source.href}
-                      href={source.href}
-                      // Leaving this page would lose the conversation.
-                      target='_blank'
-                      className='text-signal transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-signal'
-                    >
-                      {source.label}
-                      <span className='sr-only'> (opens in a new tab)</span>
-                    </Link>
-                  ))}
-                </p>
-              )}
-            </div>
+            <Answer text={entry.answer} sources={entry.sources} />
           </article>
         ))}
 
@@ -145,6 +126,25 @@ export function ChatPanel(): ReactNode {
           <p className='rounded-lg border border-line bg-surface p-4 font-mono text-xs leading-relaxed text-down'>
             {FAILURE_TEXT[failure]}
           </p>
+        )}
+
+        {failure === 'budget_reached' && entries.length === 0 && (
+          <article className='flex flex-col gap-3 rounded-xl border border-dashed border-line p-5'>
+            <p className='font-mono text-xs leading-relaxed text-muted'>
+              <strong className='font-semibold text-signal'>
+                Saved example from {SAVED_EXAMPLE.date}.
+              </strong>{' '}
+              A real answer from this AI. The numbers are from that day.
+            </p>
+            <Question
+              text={SAVED_EXAMPLE.question}
+              label='Example question: '
+            />
+            <Answer
+              text={SAVED_EXAMPLE.answer}
+              sources={SAVED_EXAMPLE.sources}
+            />
+          </article>
         )}
       </div>
 
@@ -190,11 +190,50 @@ export function ChatPanel(): ReactNode {
   );
 }
 
-function Question({ text }: { text: string }): ReactNode {
+function Question({
+  text,
+  label = 'You asked: ',
+}: {
+  text: string;
+  label?: string;
+}): ReactNode {
   return (
     <p className='wrap-anywhere font-display text-lg text-ink'>
-      <span className='sr-only'>You asked: </span>
+      <span className='sr-only'>{label}</span>
       {text}
     </p>
+  );
+}
+
+function Answer({
+  text,
+  sources,
+}: {
+  text: string;
+  sources: readonly ChatSource[];
+}): ReactNode {
+  return (
+    <div className='rounded-xl border border-line bg-surface p-5'>
+      <p className='whitespace-pre-wrap wrap-anywhere font-mono text-sm leading-relaxed text-ink'>
+        {text}
+      </p>
+      {sources.length > 0 && (
+        <p className='mt-4 flex flex-wrap gap-x-4 gap-y-1 border-t border-line pt-3 font-mono text-[11px] text-faint'>
+          <span>Data used:</span>
+          {sources.map((source) => (
+            <Link
+              key={source.href}
+              href={source.href}
+              // Leaving this page would lose the conversation.
+              target='_blank'
+              className='text-signal transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-signal'
+            >
+              {source.label}
+              <span className='sr-only'> (opens in a new tab)</span>
+            </Link>
+          ))}
+        </p>
+      )}
+    </div>
   );
 }

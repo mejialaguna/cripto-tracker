@@ -1,10 +1,12 @@
+import { highLow } from '@/lib/prices/high-low';
+import type { HighLow } from '@/lib/prices/high-low';
 import {
   getDailySeries,
   getGapReport,
   getHourlyRange,
   getLatestPrices,
 } from '@/lib/prices/read';
-import type { LatestPrice } from '@/lib/prices/read';
+import type { Candle, LatestPrice } from '@/lib/prices/read';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -23,6 +25,8 @@ export type CoinDetail = {
   coin: LatestPrice;
   range: CoinRange;
   history: HistoryPoint[];
+  /** Hourly high and low in the window; null when it has no data. */
+  extremes: HighLow | null;
   /** Percent change across the window; null when there's no baseline point. */
   changePct: number | null;
   /** Missing hourly buckets in the window — honest coverage, not interpolated. */
@@ -35,19 +39,36 @@ export function parseRange(value: string | string[] | undefined): CoinRange {
   return raw === '7d' || raw === '30d' || raw === '90d' ? raw : '30d';
 }
 
+type History = Pick<CoinDetail, 'history' | 'extremes'>;
+
+/**
+ * Chart points are daily closes. The high and low come from every hour, so they
+ * can lie outside the drawn line.
+ */
+export function historyFromCandles(candles: readonly Candle[]): History {
+  return {
+    history: candles.map(({ period, close }) => ({ ts: period, price: close })),
+    extremes: highLow(candles),
+  };
+}
+
 /** Hourly points for 7d, daily closes for the longer ranges. */
 async function getHistory(
   assetId: number,
   range: CoinRange,
   from: Date,
   to: Date,
-): Promise<HistoryPoint[]> {
+): Promise<History> {
   if (range === '7d') {
     const points = await getHourlyRange(assetId, from, to);
-    return points.map((point) => ({ ts: point.bucketTs, price: point.price }));
+    return {
+      history: points.map(({ bucketTs, price }) => ({ ts: bucketTs, price })),
+      extremes: highLow(
+        points.map(({ price }) => ({ high: price, low: price })),
+      ),
+    };
   }
-  const candles = await getDailySeries(assetId, from, to);
-  return candles.map((candle) => ({ ts: candle.period, price: candle.close }));
+  return historyFromCandles(await getDailySeries(assetId, from, to));
 }
 
 /**
@@ -70,7 +91,7 @@ export async function getCoinDetail(
   const to = new Date();
   const from = new Date(to.getTime() - RANGE_DAYS[range] * DAY_MS);
 
-  const [history, gaps] = await Promise.all([
+  const [{ history, extremes }, gaps] = await Promise.all([
     getHistory(coin.assetId, range, from, to),
     getGapReport(coin.assetId, from, to),
   ]);
@@ -81,5 +102,12 @@ export async function getCoinDetail(
       ? ((coin.price - baseline.price) / baseline.price) * 100
       : null;
 
-  return { coin, range, history, changePct, missingHours: gaps.length };
+  return {
+    coin,
+    range,
+    history,
+    extremes,
+    changePct,
+    missingHours: gaps.length,
+  };
 }

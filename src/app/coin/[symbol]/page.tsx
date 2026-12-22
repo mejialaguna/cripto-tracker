@@ -56,13 +56,10 @@ export default async function CoinPage({
     notFound();
   }
 
-  const { coin, history, changePct, missingHours } = detail;
+  const { coin, history, extremes, changePct, missingHours } = detail;
   const predictable = isPredictable(coin.coingeckoId);
   const forecast = predictable ? await getCoinForecast(coin.assetId) : null;
   const { color, textClass, arrow } = trendStyle(changePct);
-  const prices = history.map((point) => point.price);
-  const high = prices.length > 0 ? Math.max(...prices) : null;
-  const low = prices.length > 0 ? Math.min(...prices) : null;
 
   return (
     <main className='relative z-10 mx-auto min-h-screen max-w-4xl px-5 py-12 sm:px-8 sm:py-16'>
@@ -116,8 +113,14 @@ export default async function CoinPage({
       </section>
 
       <section className='rise mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4'>
-        <Stat label='High' value={high === null ? '—' : formatPrice(high)} />
-        <Stat label='Low' value={low === null ? '—' : formatPrice(low)} />
+        <Stat
+          label='High'
+          value={extremes === null ? '—' : formatPrice(extremes.high)}
+        />
+        <Stat
+          label='Low'
+          value={extremes === null ? '—' : formatPrice(extremes.low)}
+        />
         <Stat label='Mkt Cap' value={formatCompactUsd(coin.marketCap)} />
         <Stat label='Vol 24h' value={formatCompactUsd(coin.volume24h)} />
       </section>

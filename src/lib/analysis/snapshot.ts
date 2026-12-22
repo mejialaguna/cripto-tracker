@@ -1,3 +1,4 @@
+import { highLow } from '@/lib/prices/high-low';
 import { getDailySeries, getLatestPrices } from '@/lib/prices/read';
 import type { Candle, LatestPrice } from '@/lib/prices/read';
 
@@ -48,16 +49,6 @@ export type AnalysisSnapshot = {
   levels: PriceLevel[];
 };
 
-function highLow(candles: Candle[]): { high: number; low: number } | null {
-  if (candles.length === 0) {
-    return null;
-  }
-  return {
-    high: Math.max(...candles.map((candle) => candle.high)),
-    low: Math.min(...candles.map((candle) => candle.low)),
-  };
-}
-
 function mean(values: number[]): number | null {
   if (values.length === 0) {
     return null;
@@ -72,21 +63,30 @@ function classifyRegime(price: number, ma200: number | null): MarketRegime {
   return price > ma200 ? 'bull' : 'bear';
 }
 
+/** Candles covering exactly the last 30 and 90 days, the coin page's windows. */
+export type RangeWindows = {
+  last30d: readonly Candle[];
+  last90d: readonly Candle[];
+};
+
 /**
  * Assemble the analysis snapshot from a coin's latest price and its daily candle
  * series (oldest → newest). Pure — no I/O — so it unit-tests with synthetic
- * candles; `getAnalysisSnapshot` supplies the real data. ATH is within stored
- * history only (labelled as such downstream).
+ * candles; `getAnalysisSnapshot` supplies the real data. The 30 and 90 day ranges
+ * have their own windows, because whole UTC days sliced off the series would miss
+ * hours the coin page counts. ATH is within stored history only (labelled as such
+ * downstream).
  */
 export function buildAnalysisSnapshot(
   coin: LatestPrice,
   candles: Candle[],
+  { last30d, last90d }: RangeWindows,
 ): AnalysisSnapshot {
   const closes = candles.map((candle) => candle.close);
   const ma200 = simpleMovingAverage(closes, 200);
 
-  const window30 = highLow(candles.slice(-30));
-  const window90 = highLow(candles.slice(-90));
+  const window30 = highLow(last30d);
+  const window90 = highLow(last90d);
   const ath = highLow(candles)?.high ?? null;
 
   const volumes = candles
@@ -158,8 +158,13 @@ export async function getAnalysisSnapshot(
   }
 
   const to = new Date();
-  const from = new Date(to.getTime() - LOOKBACK_DAYS * DAY_MS);
-  const candles = await getDailySeries(match.assetId, from, to);
+  const lastDays = (days: number): Promise<Candle[]> =>
+    getDailySeries(match.assetId, new Date(to.getTime() - days * DAY_MS), to);
+  const [candles, last30d, last90d] = await Promise.all([
+    lastDays(LOOKBACK_DAYS),
+    lastDays(30),
+    lastDays(90),
+  ]);
 
-  return buildAnalysisSnapshot(match, candles);
+  return buildAnalysisSnapshot(match, candles, { last30d, last90d });
 }

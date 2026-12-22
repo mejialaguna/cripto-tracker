@@ -58,7 +58,7 @@ function systemPrompt(now: Date): string {
 
 The current time is ${now.toISOString().slice(0, 16)}Z.
 
-- Get every price, indicator, forecast and accuracy figure from a tool in this conversation. Never use remembered prices, and copy numbers as given.
+- Get every price, indicator, forecast and accuracy figure from a tool in this conversation. Never use remembered prices. Copy numbers as given: they are already rounded, so don't round prices or percents again.
 - If the tools don't have the answer, say you don't know. Don't guess at the reason for a price move: you have no news.
 - Say how old the data is when it is more than two hours old.
 - When you mention a forecast, say it is experimental and close to a coin-flip. When you mention accuracy, say how many predictions were scored.

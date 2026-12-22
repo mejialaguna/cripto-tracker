@@ -28,6 +28,8 @@ const PRICES = {
 /** Only priced models can be called: no price means no way to enforce the cap. */
 export type AiModel = keyof typeof PRICES;
 
+export const AI_MODELS = Object.keys(PRICES) as AiModel[];
+
 export type TokenUsage = { inputTokens: number; outputTokens: number };
 
 /** Cost of one call in whole micro-USD, rounded up. */

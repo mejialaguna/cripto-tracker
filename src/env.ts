@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { AI_MODELS } from './lib/ai/pricing';
+
 /**
  * Typed, validated environment variables.
  *
@@ -23,9 +25,12 @@ const schema = z.object({
   COINGECKO_API_KEY: z.string().min(1).optional(),
   // Hard ceiling on all AI spend per UTC day, in US dollars. 0 turns AI off, and
   // so does a blank value: a half-filled setting must not allow spending.
-  AI_DAILY_CAP_USD: z.coerce.number().finite().nonnegative().default(1),
+  AI_DAILY_CAP_USD: z.coerce.number().finite().nonnegative().default(2),
   // AI questions one visitor may ask per UTC day.
   AI_VISITOR_DAILY_QUESTIONS: z.coerce.number().int().nonnegative().default(10),
+  // Without a key the chat is switched off and the rest of the app works.
+  ANTHROPIC_API_KEY: z.string().min(1).optional(),
+  AI_CHAT_MODEL: z.enum(AI_MODELS).default('claude-haiku-5-5'),
 
   // --- Public / client-safe (must start with NEXT_PUBLIC_) ---
   NEXT_PUBLIC_APP_URL: z.string().url().default('http://localhost:3000'),

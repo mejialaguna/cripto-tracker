@@ -2,7 +2,12 @@ import { readChatResponse } from './contract';
 
 describe('readChatResponse', () => {
   it('passes the route’s own replies through', () => {
-    const answer = { ok: true, answer: 'Flat.', sources: [] };
+    const answer = {
+      ok: true,
+      answer: 'Flat.',
+      sources: [],
+      newsLimitReached: true,
+    };
     const failure = { ok: false, reason: 'visitor_limit' };
 
     expect(readChatResponse(answer)).toEqual(answer);

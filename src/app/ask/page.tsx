@@ -4,7 +4,9 @@ import Link from 'next/link';
 
 import { ChatPanel } from '@/components/chat/chat-panel';
 import { env } from '@/env';
+import { NEWS_SEARCHES_PER_MINUTE } from '@/lib/ai/chat/contract';
 import { isChatEnabled } from '@/lib/ai/chat/enabled';
+import { isNewsEnabled } from '@/lib/news/enabled';
 
 import type { Metadata } from 'next';
 
@@ -16,6 +18,7 @@ export const metadata: Metadata = {
 };
 
 export default function AskPage(): ReactNode {
+  const hasNews = isNewsEnabled();
   return (
     <main className='relative z-10 mx-auto min-h-screen max-w-3xl px-5 py-12 sm:px-8 sm:py-16'>
       <Link
@@ -34,7 +37,11 @@ export default function AskPage(): ReactNode {
         </h1>
         <p className='mt-3 max-w-2xl font-mono text-xs leading-relaxed text-muted'>
           An AI agent that looks up this site&apos;s own prices and prediction
-          scores to answer you. It has no news, and it does no math of its own.
+          scores to answer you.{' '}
+          {hasNews
+            ? 'It can also search recent crypto headlines from other websites.'
+            : 'It has no news.'}{' '}
+          It does no math of its own.
         </p>
       </header>
 
@@ -50,8 +57,10 @@ export default function AskPage(): ReactNode {
             Check important facts yourself; the links under each answer show the
             data it used. The AI does not give financial advice, so please
             don&apos;t make money decisions based on its answers.
+            {hasNews &&
+              ' For a news search, the AI sends search words based on your question to Voyage AI, an outside service.'}
           </aside>
-          <ChatPanel />
+          <ChatPanel hasNews={hasNews} />
         </>
       ) : (
         <div className='rise mt-8 rounded-xl border border-dashed border-line bg-surface/50 p-10 text-center'>
@@ -66,8 +75,10 @@ export default function AskPage(): ReactNode {
 
       <footer className='mt-12 border-t border-line pt-4 font-mono text-[11px] leading-relaxed text-faint'>
         Up to {env.AI_VISITOR_DAILY_QUESTIONS} questions per visitor per day,
-        under one daily spending cap · AI answers can be wrong · not financial
-        advice.
+        under one daily spending cap ·{' '}
+        {hasNews &&
+          `up to ${NEWS_SEARCHES_PER_MINUTE} news searches per minute for the whole site · `}
+        AI answers can be wrong · not financial advice.
       </footer>
     </main>
   );

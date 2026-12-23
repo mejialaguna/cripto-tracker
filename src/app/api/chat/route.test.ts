@@ -47,7 +47,11 @@ beforeEach(() => {
   jest.resetAllMocks();
   env.AI_DAILY_CAP_USD = 1;
   takeQuestion.mockResolvedValue(true);
-  answer.mockResolvedValue({ answer: 'Flat.', sources: [] });
+  answer.mockResolvedValue({
+    answer: 'Flat.',
+    sources: [],
+    newsLimitReached: false,
+  });
 });
 
 describe('POST /api/chat', () => {
@@ -56,7 +60,7 @@ describe('POST /api/chat', () => {
       post(valid, { 'sec-fetch-site': 'same-origin' }),
     ).resolves.toEqual({
       status: 200,
-      body: { ok: true, answer: 'Flat.', sources: [] },
+      body: { ok: true, answer: 'Flat.', sources: [], newsLimitReached: false },
     });
     expect(answer).toHaveBeenCalledWith(valid);
   });

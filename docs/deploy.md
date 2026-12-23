@@ -92,3 +92,34 @@ The reason is in the Vercel log.
 
 The report uses `claude-opus-5-6` and the same daily cap as the chat. To see a real
 report and its cost without saving it, run `npm run report:preview`.
+
+## 7. Turn on the news search
+
+The chat can search crypto headlines. They come from the free article lists of
+[The GDELT Project](https://www.gdeltproject.org/), and Voyage AI turns them into
+embeddings, which are numbers that let the app search by meaning.
+
+1. Run `npm run db:migrate` before you deploy this feature. It turns on the
+   `vector` extension in Neon and adds the `news_stories` table.
+2. Create an API key at [Voyage AI](https://www.voyageai.com/). It works without a
+   payment method, at 3 requests and 10,000 tokens a minute. The hourly job needs one
+   request, and each news search in the chat needs one. Above the limit the chat
+   answers without news. Voyage may train on what it receives: headlines, and the
+   search words the AI writes from a visitor's question. Opting out is under
+   **Organization > Terms of Service** in its dashboard and needs a payment method.
+3. Add `VOYAGE_API_KEY` in Vercel and redeploy. For a key made in MongoDB Atlas,
+   also add `VOYAGE_API_URL` with the value `https://ai.mongodb.com/v1/embeddings`.
+4. Create a third job in the scheduler:
+   - URL: `https://<your-site>/api/cron/news`
+   - Method: `GET`
+   - Schedule: every hour, at minute 20
+   - Header: `Authorization: Bearer <CRON_SECRET>`
+5. Optional: `npm run news:backfill` adds the last 7 days, so the search is useful at
+   once. `npm run news:backfill -- 30` adds 30 days. It downloads about 0.1 GB per day
+   of news and pauses between requests to stay under Voyage's limit.
+
+A good response has status 200 and `"status":"ok"`. `"budget_reached"` or `"limit_reached"` means that the
+stories are saved and a later run embeds them. Each run reads the last 3 hours, so
+two missed runs lose nothing. Stories are deleted after 90 days.
+
+Without the key the chat works as before and says that it has no news.

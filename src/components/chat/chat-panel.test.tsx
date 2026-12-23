@@ -33,7 +33,7 @@ describe('ChatPanel', () => {
         sources: [{ label: 'BTC data', href: '/coin/BTC' }],
       }),
     );
-    render(<ChatPanel />);
+    render(<ChatPanel hasNews={false} />);
     await userEvent.click(screen.getByRole('button', { name: /Bitcoin/ }));
 
     expect(input()).toHaveFocus();
@@ -44,12 +44,57 @@ describe('ChatPanel', () => {
     );
   });
 
+  it('lists news stories apart from our own pages, and credits GDELT', async () => {
+    fetchMock.mockResolvedValue(
+      replyWith({
+        ok: true,
+        answer: 'It fell.',
+        sources: [
+          { label: 'BTC data', href: '/coin/BTC' },
+          { label: 'Example Times: It fell', href: 'https://example.com/a' },
+        ],
+      }),
+    );
+    render(<ChatPanel hasNews />);
+    await userEvent.click(screen.getByRole('button', { name: /latest news/ }));
+
+    const story = await screen.findByRole('link', { name: /Example Times/ });
+    expect(story.closest('li')).not.toBeNull();
+    expect(story).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(screen.getByRole('link', { name: /GDELT/ })).toBeVisible();
+    expect(
+      screen.getByRole('link', { name: /BTC data/ }).closest('li'),
+    ).toBeNull();
+  });
+
+  it('says when the news search is over its limit, and only then', async () => {
+    fetchMock.mockResolvedValueOnce(
+      replyWith({ ok: true, answer: 'Flat.', sources: [] }),
+    );
+    fetchMock.mockResolvedValueOnce(
+      replyWith({
+        ok: true,
+        answer: 'I could not search the news.',
+        sources: [],
+        newsLimitReached: true,
+      }),
+    );
+    render(<ChatPanel hasNews />);
+
+    await userEvent.type(input(), 'one{Enter}');
+    expect(await screen.findByText('Flat.')).toBeVisible();
+    expect(screen.queryByText(/News search is busy/)).not.toBeInTheDocument();
+
+    await userEvent.type(input(), 'two{Enter}');
+    expect(await screen.findByText(/up to 3 times per minute/)).toBeVisible();
+  });
+
   it('gives a failed question back only when the field is empty', async () => {
     let finish: (value: unknown) => void = () => undefined;
     fetchMock.mockImplementation(
       () => new Promise((resolve) => (finish = resolve)),
     );
-    render(<ChatPanel />);
+    render(<ChatPanel hasNews={false} />);
 
     await userEvent.type(input(), 'first{Enter}');
     finish(replyWith({ ok: false, reason: 'failed' }));
@@ -67,7 +112,7 @@ describe('ChatPanel', () => {
 
   it('shows a message when the host answers with other JSON', async () => {
     fetchMock.mockResolvedValue(replyWith({ error: { code: '504' } }));
-    render(<ChatPanel />);
+    render(<ChatPanel hasNews={false} />);
     await userEvent.type(input(), 'hi{Enter}');
 
     expect(await screen.findByText(/Something went wrong/)).toBeVisible();
@@ -78,7 +123,7 @@ describe('ChatPanel', () => {
     fetchMock.mockResolvedValueOnce(
       replyWith({ ok: false, reason: 'budget_reached' }),
     );
-    render(<ChatPanel />);
+    render(<ChatPanel hasNews={false} />);
 
     await userEvent.type(input(), 'hi{Enter}');
     expect(await screen.findByText(/Something went wrong/)).toBeVisible();
@@ -99,7 +144,7 @@ describe('ChatPanel', () => {
     fetchMock.mockResolvedValueOnce(
       replyWith({ ok: false, reason: 'budget_reached' }),
     );
-    render(<ChatPanel />);
+    render(<ChatPanel hasNews={false} />);
 
     await userEvent.type(input(), 'one{Enter}');
     expect(await screen.findByText('Flat.')).toBeVisible();
@@ -112,7 +157,7 @@ describe('ChatPanel', () => {
     fetchMock.mockImplementation(() =>
       Promise.resolve(replyWith({ ok: true, answer: 'ok', sources: [] })),
     );
-    render(<ChatPanel />);
+    render(<ChatPanel hasNews={false} />);
     for (const count of [1, 2, 3, 4, 5]) {
       await userEvent.type(input(), `q${count}{Enter}`);
       await waitFor(() =>

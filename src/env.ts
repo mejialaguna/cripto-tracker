@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { AI_MODELS } from './lib/ai/pricing';
+import { CHAT_MODELS } from './lib/ai/pricing';
 
 /**
  * Typed, validated environment variables.
@@ -30,7 +30,16 @@ const schema = z.object({
   AI_VISITOR_DAILY_QUESTIONS: z.coerce.number().int().nonnegative().default(10),
   // Without a key the chat is switched off and the rest of the app works.
   ANTHROPIC_API_KEY: z.string().min(1).optional(),
-  AI_CHAT_MODEL: z.enum(AI_MODELS).default('claude-haiku-5-5'),
+  AI_CHAT_MODEL: z.enum(CHAT_MODELS).default('claude-haiku-5-5'),
+  // Turns stories and questions into embeddings. Without it there is no news.
+  VOYAGE_API_KEY: z.string().min(1).optional(),
+  // A key made in MongoDB Atlas needs https://ai.mongodb.com/v1/embeddings.
+  VOYAGE_API_URL: z
+    .enum([
+      'https://api.voyageai.com/v1/embeddings',
+      'https://ai.mongodb.com/v1/embeddings',
+    ])
+    .default('https://api.voyageai.com/v1/embeddings'),
 
   // --- Public / client-safe (must start with NEXT_PUBLIC_) ---
   NEXT_PUBLIC_APP_URL: z.string().url().default('http://localhost:3000'),

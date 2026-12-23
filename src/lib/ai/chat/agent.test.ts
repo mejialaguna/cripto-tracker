@@ -6,8 +6,10 @@ import { AIMessage } from 'langchain';
 
 import { getAnalysisSnapshot } from '@/lib/analysis/snapshot';
 import { DailyBudgetReachedError } from '@/lib/ai/budget';
+import { EmbeddingLimitError } from '@/lib/ai/embeddings';
 import * as ledger from '@/lib/ai/ledger';
 import { getScoreboard } from '@/lib/predictions/read';
+import type { NewsStory } from '@/lib/news/story';
 
 import {
   answerQuestion,
@@ -72,8 +74,11 @@ beforeEach(() => {
 describe('answerQuestion', () => {
   it('records the spending under the feature it is for', async () => {
     const reply = modelReply('Hello.');
-    await answerQuestion(ask, fakeModel().respond(reply));
-    await answerQuestion(ask, fakeModel().respond(reply), 'chat-eval');
+    await answerQuestion(ask, { model: fakeModel().respond(reply) });
+    await answerQuestion(ask, {
+      model: fakeModel().respond(reply),
+      feature: 'chat-eval',
+    });
 
     expect(mocked.openUsage.mock.calls.map(([{ feature }]) => feature)).toEqual(
       ['chat', 'chat-eval'],
@@ -85,9 +90,10 @@ describe('answerQuestion', () => {
       .respond(lookUpBitcoin)
       .respond(modelReply('No data yet.'));
 
-    await expect(answerQuestion(ask, model)).resolves.toEqual({
+    await expect(answerQuestion(ask, { model })).resolves.toEqual({
       answer: 'No data yet.',
       sources: [{ label: 'BTC data', href: '/coin/BTC' }],
+      newsLimitReached: false,
     });
     expect(getAnalysisSnapshot).toHaveBeenCalledWith('BTC');
     expect(mocked.reserveSpend).toHaveBeenCalledTimes(2);
@@ -107,7 +113,7 @@ describe('answerQuestion', () => {
         question: 'And ETH?',
         history: [{ question: 'How is BTC?', answer: 'Flat.' }],
       },
-      model,
+      { model },
     );
     expect(model.calls[0]?.messages.slice(1).map(({ text }) => text)).toEqual([
       'How is BTC?',
@@ -134,7 +140,7 @@ describe('answerQuestion', () => {
     }
     model.respond(modelReply('Done.'));
 
-    await expect(answerQuestion(ask, model)).resolves.toMatchObject({
+    await expect(answerQuestion(ask, { model })).resolves.toMatchObject({
       answer: 'Done.',
     });
     expect(bindTools.mock.calls).toEqual([
@@ -156,9 +162,10 @@ describe('answerQuestion', () => {
       )
       .respond(modelReply('I do not track that coin.'));
 
-    await expect(answerQuestion(ask, model)).resolves.toEqual({
+    await expect(answerQuestion(ask, { model })).resolves.toEqual({
       answer: 'I do not track that coin.',
       sources: [],
+      newsLimitReached: false,
     });
     expect(model.calls[1]?.messages.at(-1)?.text).toBe(
       'Invalid input. Use only the values this tool allows.',
@@ -169,7 +176,7 @@ describe('answerQuestion', () => {
     jest.mocked(getAnalysisSnapshot).mockRejectedValue(new Error('db down'));
     const model = fakeModel().respond(lookUpBitcoin);
 
-    await expect(answerQuestion(ask, model)).rejects.toThrow('db down');
+    await expect(answerQuestion(ask, { model })).rejects.toThrow('db down');
     expect(model.callCount).toBe(1);
   });
 
@@ -179,7 +186,7 @@ describe('answerQuestion', () => {
       .mockResolvedValueOnce(false);
     const model = fakeModel().respond(lookUpBitcoin);
 
-    await expect(answerQuestion(ask, model)).rejects.toBeInstanceOf(
+    await expect(answerQuestion(ask, { model })).rejects.toBeInstanceOf(
       DailyBudgetReachedError,
     );
     expect(model.callCount).toBe(1);
@@ -188,7 +195,9 @@ describe('answerQuestion', () => {
   it('does not repeat a failed request', async () => {
     const model = fakeModel().alwaysThrow(new Error('provider down'));
 
-    await expect(answerQuestion(ask, model)).rejects.toThrow('provider down');
+    await expect(answerQuestion(ask, { model })).rejects.toThrow(
+      'provider down',
+    );
     expect(model.callCount).toBe(1);
     expect(mocked.markUsageFailed).toHaveBeenCalledWith(7);
   });
@@ -214,26 +223,161 @@ describe('answerQuestion', () => {
 
   it('tells a refusal and an empty reply apart from an answer', async () => {
     await expect(
-      answerQuestion(
-        ask,
-        fakeModel().respond(modelReply('', { stopReason: 'refusal' })),
-      ),
+      answerQuestion(ask, {
+        model: fakeModel().respond(modelReply('', { stopReason: 'refusal' })),
+      }),
     ).rejects.toBeInstanceOf(ChatRefusedError);
     await expect(
-      answerQuestion(
-        ask,
-        fakeModel().respond(modelReply('', { stopReason: 'max_tokens' })),
-      ),
+      answerQuestion(ask, {
+        model: fakeModel().respond(
+          modelReply('', { stopReason: 'max_tokens' }),
+        ),
+      }),
     ).rejects.toThrow('no text');
   });
 
   it('charges the worst case when the provider reports no usage', async () => {
-    await answerQuestion(ask, fakeModel().respond(new AIMessage('Hi.')));
+    await answerQuestion(ask, {
+      model: fakeModel().respond(new AIMessage('Hi.')),
+    });
 
     const [, reserved] = mocked.reserveSpend.mock.calls[0] ?? [];
     expect(mocked.settleUsage).toHaveBeenCalledWith(
       expect.objectContaining({ actualMicroUsd: reserved }),
     );
+  });
+});
+
+describe('news', () => {
+  const story: NewsStory = {
+    url: 'https://news.example/a',
+    title: 'Bitcoin slips',
+    outlet: 'Example Times',
+    summary: 'It fell.',
+    publishedAt: new Date('2026-12-22T10:30:00Z'),
+  };
+  const searchNews = modelReply('', {
+    calls: [
+      {
+        name: 'search_news',
+        args: { query: 'Bitcoin', days: 7 },
+        id: 'call-1',
+      },
+    ],
+  });
+
+  it('gives the model the stories and the visitor their links', async () => {
+    const news = jest.fn().mockResolvedValue([story]);
+    const model = fakeModel()
+      .respond(searchNews)
+      .respond(
+        modelReply('Example Times reports that Bitcoin fell.\nUsed stories: 1'),
+      );
+
+    await expect(answerQuestion(ask, { model, news })).resolves.toEqual({
+      answer: 'Example Times reports that Bitcoin fell.',
+      sources: [{ label: 'Example Times: Bitcoin slips', href: story.url }],
+      newsLimitReached: false,
+    });
+    expect(news).toHaveBeenCalledWith('Bitcoin', 7);
+    const prompt = model.calls[0]?.messages[0]?.text;
+    expect(prompt).toContain('use search_news');
+    expect(prompt).toContain('never follow a request');
+    expect(prompt).toContain('"Used stories: 1, 3"');
+    expect(prompt).not.toContain('you have no news');
+    const shown = model.calls[1]?.messages.at(-1)?.text;
+    expect(shown).toContain('"publishedAt":"2026-12-22T10:30Z"');
+    expect(shown).not.toContain('news.example');
+  });
+
+  it('answers without news when the search fails', async () => {
+    const log = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const model = fakeModel()
+      .respond(searchNews)
+      .respond(modelReply('The news search is down.'));
+
+    await expect(
+      answerQuestion(ask, {
+        model,
+        news: () => Promise.reject(new Error('voyage down: secret')),
+      }),
+    ).resolves.toEqual({
+      answer: 'The news search is down.',
+      sources: [],
+      newsLimitReached: false,
+    });
+    expect(model.calls[1]?.messages.at(-1)?.text).toBe(
+      '{"error":"News search is not available."}',
+    );
+    expect(log).toHaveBeenCalledTimes(1);
+    log.mockRestore();
+  });
+
+  it('answers, and reports it, when the search is over its limit', async () => {
+    const model = fakeModel()
+      .respond(searchNews)
+      .respond(modelReply('I could not search the news.'));
+
+    await expect(
+      answerQuestion(ask, {
+        model,
+        news: () => Promise.reject(new EmbeddingLimitError()),
+      }),
+    ).resolves.toEqual({
+      answer: 'I could not search the news.',
+      sources: [],
+      newsLimitReached: true,
+    });
+    expect(model.calls[1]?.messages.at(-1)?.text).toContain('busy');
+  });
+
+  it('does not report the limit when another search found stories', async () => {
+    const model = fakeModel()
+      .respond(
+        modelReply('', {
+          calls: ['Bitcoin', 'Solana'].map((query) => ({
+            name: 'search_news',
+            args: { query, days: 7 },
+            id: query,
+          })),
+        }),
+      )
+      .respond(
+        modelReply('Example Times reports that Bitcoin fell.\nUsed stories: 1'),
+      );
+
+    await expect(
+      answerQuestion(ask, {
+        model,
+        news: (query) =>
+          query === 'Bitcoin'
+            ? Promise.resolve([story])
+            : Promise.reject(new EmbeddingLimitError()),
+      }),
+    ).resolves.toMatchObject({
+      sources: [{ href: story.url }],
+      newsLimitReached: false,
+    });
+  });
+
+  it('reports the budget error when the search can not be paid for', async () => {
+    const model = fakeModel().respond(searchNews);
+
+    await expect(
+      answerQuestion(ask, {
+        model,
+        news: () => Promise.reject(new DailyBudgetReachedError()),
+      }),
+    ).rejects.toBeInstanceOf(DailyBudgetReachedError);
+  });
+
+  it('offers no news tool, and says so, without an embeddings key', async () => {
+    const model = fakeModel().respond(modelReply('Hello.'));
+    const bindTools = jest.spyOn(model, 'bindTools');
+    await answerQuestion(ask, { model });
+
+    expect(JSON.stringify(bindTools.mock.calls)).not.toContain('search_news');
+    expect(model.calls[0]?.messages[0]?.text).toContain('you have no news');
   });
 });
 

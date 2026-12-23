@@ -9,7 +9,10 @@ import {
   primaryKey,
   text,
   timestamp,
+  vector,
 } from 'drizzle-orm/pg-core';
+
+import { EMBEDDING_DIMENSIONS } from '../ai/embedding-size';
 
 /**
  * Reference table for the coins we track. `id` is an internal surrogate so
@@ -152,8 +155,9 @@ export const modelVersions = pgTable('model_versions', {
 /**
  * Running daily totals behind the AI caps, one row per (UTC day, key): `spend`
  * holds micro-USD (millionths of a dollar) across every AI feature, and
- * `visitor:<id>` holds that visitor's question count, and `report-attempts` the
- * tries at writing the daily report. A cap check is a single
+ * `visitor:<id>` holds that visitor's question count, `report-attempts` the
+ * tries at writing the daily report, and `news-search:<HH:MM>` the site's news
+ * searches in that minute. A cap check is a single
  * conditional upsert on this row, so concurrent requests can't both take the
  * last of the budget (`src/lib/ai/ledger.ts`).
  */
@@ -202,6 +206,27 @@ export const dailyReports = pgTable('daily_reports', {
   /** The latest price hour the report describes. */
   dataAsOf: timestamp('data_as_of', { withTimezone: true }).notNull(),
   model: text('model').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+/**
+ * News stories about the tracked coins, found through GDELT. Only what a search
+ * needs is kept, for 90 days; readers are sent to the publisher for the story.
+ * `embedding` is null until the story has been embedded, so a story collected
+ * while the AI cap is reached waits for a later run. There is no vector index:
+ * an exact search over this few rows is fast.
+ */
+export const newsStories = pgTable('news_stories', {
+  id: integer('id').primaryKey().generatedAlwaysAsIdentity(),
+  url: text('url').notNull().unique(),
+  title: text('title').notNull(),
+  outlet: text('outlet').notNull(),
+  summary: text('summary'),
+  /** When it was published, or first seen if the page doesn't say. */
+  publishedAt: timestamp('published_at', { withTimezone: true }).notNull(),
+  embedding: vector('embedding', { dimensions: EMBEDDING_DIMENSIONS }),
   createdAt: timestamp('created_at', { withTimezone: true })
     .notNull()
     .defaultNow(),

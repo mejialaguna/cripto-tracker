@@ -2,6 +2,7 @@ import { tool } from 'langchain';
 import { z } from 'zod';
 
 import { getAnalysisSnapshot } from '@/lib/analysis/snapshot';
+import { isPredictable } from '@/lib/predictions/predict';
 import { getCoinForecast, getScoreboard } from '@/lib/predictions/read';
 import { getLatestPrices } from '@/lib/prices/read';
 import { TRACKED_COINS } from '@/lib/prices/tracked-coins';
@@ -34,7 +35,7 @@ const coinInput = z.object({
 const forecastInput = z.object({
   symbol: z
     .enum(
-      TRACKED_COINS.filter((coin) => coin.coingeckoId !== 'tether').map(
+      TRACKED_COINS.filter((coin) => isPredictable(coin.coingeckoId)).map(
         (coin) => coin.symbol,
       ),
     )

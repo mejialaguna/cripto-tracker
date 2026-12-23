@@ -1,4 +1,13 @@
-import { and, cosineDistance, desc, eq, gte, isNull, lt } from 'drizzle-orm';
+import {
+  and,
+  cosineDistance,
+  desc,
+  eq,
+  gte,
+  isNull,
+  lt,
+  sql,
+} from 'drizzle-orm';
 
 import { db } from '@/lib/db/client';
 import { newsStories } from '@/lib/db/schema';
@@ -16,6 +25,15 @@ const ROWS_PER_INSERT = 500;
  * after changing that.
  */
 const MAX_DISTANCE = 0.7;
+
+/**
+ * Added to the distance of a story as old as the search goes back; a newer one
+ * gets its share. Matches for one coin are often only 0.1 apart, so without this
+ * "the latest news" got day-old stories. In a test with 11 searches over real
+ * stories (2026-12-23), 0.1 still missed the last hours, and the same penalty per
+ * day for every search pushed good older matches out of a 7-day one.
+ */
+const AGE_PENALTY = 0.2;
 
 /** Save stories we don't have yet and return how many were new. */
 export async function saveStories(
@@ -69,8 +87,9 @@ export async function deleteStoriesBefore(time: Date): Promise<void> {
 }
 
 /**
- * The stories closest in meaning to an embedded question, best first. A story
- * without an embedding has no distance, so it is left out.
+ * The stories closest in meaning to an embedded question, best first, where a
+ * newer story wins from a slightly closer one. A story without an embedding has
+ * no distance, so it is left out.
  */
 export function closestStories(
   embedding: number[],
@@ -78,6 +97,8 @@ export function closestStories(
   limit: number,
 ): Promise<NewsStory[]> {
   const distance = cosineDistance(newsStories.embedding, embedding);
+  const age = sql`extract(epoch from now() - ${newsStories.publishedAt})`;
+  const oldest = sql`extract(epoch from now() - ${since.toISOString()}::timestamptz)`;
   return db
     .select({
       url: newsStories.url,
@@ -88,6 +109,6 @@ export function closestStories(
     })
     .from(newsStories)
     .where(and(gte(newsStories.publishedAt, since), lt(distance, MAX_DISTANCE)))
-    .orderBy(distance)
+    .orderBy(sql`(${distance}) + ${AGE_PENALTY} * ${age} / ${oldest}`)
     .limit(limit);
 }

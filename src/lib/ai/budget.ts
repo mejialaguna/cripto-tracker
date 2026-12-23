@@ -39,7 +39,7 @@ export class DailyBudgetReachedError extends Error {
 }
 
 /** Caps reset at midnight UTC, matching the UTC price buckets. */
-function utcDay(now: Date): string {
+export function utcDay(now: Date): string {
   return now.toISOString().slice(0, 10);
 }
 

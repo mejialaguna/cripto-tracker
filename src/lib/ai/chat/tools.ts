@@ -1,6 +1,7 @@
 import { tool } from 'langchain';
 import { z } from 'zod';
 
+import { toModelJson } from '@/lib/ai/numbers';
 import { getAnalysisSnapshot } from '@/lib/analysis/snapshot';
 import { isPredictable } from '@/lib/predictions/predict';
 import { getCoinForecast, getScoreboard } from '@/lib/predictions/read';
@@ -13,17 +14,6 @@ import type { ChatSource } from './contract';
  * The chat agent's tools. All of them only read, and all numbers are computed by
  * the app: the model picks a tool and explains the result, it does no math.
  */
-
-/**
- * Rounded to what a visitor should read, so the model copies instead of rounding
- * (it once turned 63697.285 into 63,698). Values below 1 are USDT and XRP prices
- * and probabilities; they keep 4 decimals, like prices on the pages.
- */
-function roundForReading(value: number): number {
-  const size = Math.abs(value);
-  const decimals = size >= 10_000 ? 0 : size >= 1 ? 2 : 4;
-  return Number(value.toFixed(decimals));
-}
 
 const coinInput = z.object({
   symbol: z
@@ -42,17 +32,10 @@ const forecastInput = z.object({
     .describe('Ticker of a coin with predictions.'),
 });
 
-/** Compact JSON for the model, with every number already rounded. */
-export function toToolResult(value: unknown): string {
-  return JSON.stringify(value, (_key, field: unknown) =>
-    typeof field === 'number' ? roundForReading(field) : field,
-  );
-}
-
 const getCoinAnalysis = tool(
   async ({ symbol }) => {
     const snapshot = await getAnalysisSnapshot(symbol);
-    return toToolResult(snapshot ?? { error: 'No stored data for this coin.' });
+    return toModelJson(snapshot ?? { error: 'No stored data for this coin.' });
   },
   {
     name: 'get_coin_analysis',
@@ -68,7 +51,7 @@ export const getForecast = tool(
     const coin = latest.find((candidate) => candidate.symbol === symbol);
     const forecast =
       coin === undefined ? null : await getCoinForecast(coin.assetId);
-    return toToolResult(forecast ?? { error: 'No current forecast.' });
+    return toModelJson(forecast ?? { error: 'No current forecast.' });
   },
   {
     name: 'get_forecast',
@@ -81,7 +64,7 @@ export const getForecast = tool(
 const getPredictionScoreboard = tool(
   async () => {
     const scoreboard = await getScoreboard();
-    return toToolResult(
+    return toModelJson(
       scoreboard.map(({ symbol, models }) => ({ symbol, models })),
     );
   },

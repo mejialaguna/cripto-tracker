@@ -19,6 +19,7 @@
     "db:seed": "tsx src/lib/db/seed.ts",
     "db:backfill": "tsx src/lib/prices/backfill-cli.ts",
     "eval:chat": "tsx src/lib/ai/chat/eval-cli.ts",
+    "report:preview": "tsx src/lib/ai/report/preview-cli.ts",
     "predict:backtest": "tsx src/lib/predictions/backtest-cli.ts",
     "predict:model": "tsx src/lib/predictions/model-backtest-cli.ts",
     "check": "npm run typecheck && npm run lint && npm run test"
@@ -26,6 +27,7 @@
   "dependencies": {
     "@langchain/anthropic": "^1.6.12",
     "@langchain/core": "^1.5.7",
+    "@langchain/langgraph": "^1.8.2",
     "@neondatabase/serverless": "^1.1.0",
     "drizzle-orm": "^0.45.2",
     "langchain": "^1.6.14",

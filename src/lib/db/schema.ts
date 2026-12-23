@@ -152,7 +152,8 @@ export const modelVersions = pgTable('model_versions', {
 /**
  * Running daily totals behind the AI caps, one row per (UTC day, key): `spend`
  * holds micro-USD (millionths of a dollar) across every AI feature, and
- * `visitor:<id>` holds that visitor's question count. A cap check is a single
+ * `visitor:<id>` holds that visitor's question count, and `report-attempts` the
+ * tries at writing the daily report. A cap check is a single
  * conditional upsert on this row, so concurrent requests can't both take the
  * last of the budget (`src/lib/ai/ledger.ts`).
  */
@@ -184,6 +185,23 @@ export const aiUsage = pgTable('ai_usage', {
   actualMicroUsd: bigint('actual_micro_usd', { mode: 'number' }),
   inputTokens: integer('input_tokens'),
   outputTokens: integer('output_tokens'),
+  createdAt: timestamp('created_at', { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+/**
+ * The AI's daily market report, one per UTC day. Written once by the scheduled
+ * job; every visitor reads this copy, so a page view never costs anything.
+ * `body` holds plain-text paragraphs separated by blank lines.
+ */
+export const dailyReports = pgTable('daily_reports', {
+  day: date('day', { mode: 'string' }).primaryKey(),
+  headline: text('headline').notNull(),
+  body: text('body').notNull(),
+  /** The latest price hour the report describes. */
+  dataAsOf: timestamp('data_as_of', { withTimezone: true }).notNull(),
+  model: text('model').notNull(),
   createdAt: timestamp('created_at', { withTimezone: true })
     .notNull()
     .defaultNow(),

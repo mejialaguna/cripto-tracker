@@ -11,6 +11,7 @@ import { z } from 'zod';
 
 import { env } from '@/env';
 import { DailyBudgetReachedError, withDailyBudget } from '@/lib/ai/budget';
+import { PROVIDER_OVERHEAD_TOKENS, usageOf } from '@/lib/ai/model-usage';
 import type { TokenUsage } from '@/lib/ai/pricing';
 
 import { CHAT_TOOLS, sourcesOf } from './tools';
@@ -31,9 +32,6 @@ export const MAX_MODEL_CALLS = 4;
 const MAX_OUTPUT_TOKENS = 4_096;
 
 const REQUEST_TIMEOUT_MS = 25_000;
-
-/** Room for the text the provider adds around messages and tools. */
-const PROVIDER_OVERHEAD_TOKENS = 2_000;
 
 const TOOL_DEFINITIONS = JSON.stringify(
   CHAT_TOOLS.map(({ name, description, schema }) => ({
@@ -90,16 +88,6 @@ export function maxInputTokens(
     }
   }
   return total;
-}
-
-/** With no usage reported, charge the worst case rather than nothing. */
-function usageOf(message: unknown, worstCase: TokenUsage): TokenUsage {
-  const usage = AIMessage.isInstance(message)
-    ? message.usage_metadata
-    : undefined;
-  return usage === undefined
-    ? worstCase
-    : { inputTokens: usage.input_tokens, outputTokens: usage.output_tokens };
 }
 
 /** Everything the agent added after the visitor's question. */

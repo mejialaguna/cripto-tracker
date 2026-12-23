@@ -1,4 +1,9 @@
-import { formatCompactUsd, formatPercent, formatPrice } from '@/lib/format';
+import {
+  formatCompactUsd,
+  formatLongDate,
+  formatPercent,
+  formatPrice,
+} from '@/lib/format';
 
 describe('formatPrice', () => {
   it('shows cents for prices at or above a dollar', () => {
@@ -31,5 +36,11 @@ describe('formatPercent', () => {
 
   it('renders an em dash for missing values', () => {
     expect(formatPercent(null)).toBe('—');
+  });
+});
+
+describe('formatLongDate', () => {
+  it('stays on the UTC day', () => {
+    expect(formatLongDate(new Date('2026-12-23'))).toBe('December 23, 2026');
   });
 });

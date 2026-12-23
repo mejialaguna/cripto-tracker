@@ -65,9 +65,30 @@ Set a monthly spend limit in the AI provider's own console. The daily cap in
 if that code has a bug.
 
 Then add `ANTHROPIC_API_KEY` in Vercel and redeploy. That turns on the chat at
-`/ask` and its link on the home page. Without the key, both stay off and nothing
-calls an AI model.
+`/ask` and its link on the home page, and lets the daily report job run. Without
+the key, all of them stay off and nothing calls an AI model.
 
 Each question is limited to 4 model requests and 4,096 output tokens per request.
 Each visitor gets `AI_VISITOR_DAILY_QUESTIONS` questions per UTC day. To turn the
-chat off again, set `AI_DAILY_CAP_USD=0` or remove the key, then redeploy.
+AI off again, set `AI_DAILY_CAP_USD=0` or remove the key, then redeploy.
+
+## 6. Start the daily report job
+
+Run `npm run db:migrate` first: the page `/report` needs the `daily_reports` table,
+so do it before you deploy this feature.
+
+Create a second job in the scheduler:
+
+- URL: `https://<your-site>/api/cron/report`
+- Method: `GET`
+- Schedule: every day at 00:05, 00:15 and 00:25 **UTC**, after the hourly price job
+- Header: `Authorization: Bearer <CRON_SECRET>`
+
+One report is written per UTC day. The first call answers 202 and writes the report
+after it has answered, because writing can take longer than the scheduler waits.
+Later calls answer 200 when the report is there and try again when it is not. After
+two failed attempts the answer is 500, which triggers the scheduler's failure email.
+The reason is in the Vercel log.
+
+The report uses `claude-opus-5-6` and the same daily cap as the chat. To see a real
+report and its cost without saving it, run `npm run report:preview`.

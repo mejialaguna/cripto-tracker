@@ -32,6 +32,13 @@ const shortDateFormatter = new Intl.DateTimeFormat('en-US', {
   timeZone: 'UTC',
 });
 
+const longDateFormatter = new Intl.DateTimeFormat('en-US', {
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+
 /** Sub-dollar coins need extra precision; larger prices stay at cents. */
 export function formatPrice(value: number): string {
   return value < 1
@@ -61,4 +68,9 @@ export function formatUpdated(date: Date): string {
 /** Date-only label for chart axes, e.g. `Jul 11`. */
 export function formatShortDate(date: Date): string {
   return shortDateFormatter.format(date);
+}
+
+/** Full date, e.g. `December 23, 2026`. */
+export function formatLongDate(date: Date): string {
+  return longDateFormatter.format(date);
 }

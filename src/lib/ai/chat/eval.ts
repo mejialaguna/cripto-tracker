@@ -1,3 +1,9 @@
+import {
+  amountsIn,
+  matchesValue,
+  numbersIn,
+  unbackedAmounts,
+} from '@/lib/ai/numbers';
 import type { AnalysisSnapshot } from '@/lib/analysis/snapshot';
 import type { CoinForecast } from '@/lib/predictions/forecast';
 import type { CoinScoreboard } from '@/lib/predictions/read';
@@ -37,66 +43,6 @@ export type EvalCase = {
   checks: (factsOf: (symbol: string) => CoinFacts) => Check[];
 };
 
-type Amount = {
-  text: string;
-  value: number;
-  /** Half of the last digit shown: how far correct rounding can move it. */
-  tolerance: number;
-  /** With a unit it is a claim about the data; "30 days" has none. */
-  unit: '$' | '%' | null;
-};
-
-const SCALES: Record<string, number> = {
-  k: 1e3,
-  thousand: 1e3,
-  m: 1e6,
-  million: 1e6,
-  b: 1e9,
-  billion: 1e9,
-  t: 1e12,
-  trillion: 1e12,
-};
-
-const AMOUNT =
-  /(\$\s?)?(\d+(?:,\d{3})*(?:\.\d+)?)(?:\s?(thousand|million|billion|trillion|[kmbt])\b)?(\s?(?:%|percent\b|(?:US )?dollars\b|USD\b))?/gi;
-
-/** Every number in a text, unsigned: "down 5%" and "-5%" say the same thing. */
-export function amountsIn(text: string): Amount[] {
-  return [...text.matchAll(AMOUNT)].map((match) => {
-    const [whole, dollar, digits = '', scaleWord, unitWord] = match;
-    const scale = SCALES[scaleWord?.toLowerCase() ?? ''] ?? 1;
-    const plain = digits.replaceAll(',', '');
-    const decimals = plain.split('.')[1]?.length ?? 0;
-    return {
-      text: whole.trim(),
-      value: Number(plain) * scale,
-      tolerance: 0.5 * 10 ** -decimals * scale,
-      unit: /%|percent/i.test(unitWord ?? '')
-        ? '%'
-        : (dollar ?? unitWord) === undefined
-          ? null
-          : '$',
-    };
-  });
-}
-
-/** Whether an amount is this value, correctly rounded to the digits it shows. */
-function matches(amount: Amount, value: number): boolean {
-  const slack = 1e-9 * Math.max(1, Math.abs(value));
-  return Math.abs(amount.value - Math.abs(value)) <= amount.tolerance + slack;
-}
-
-/** Every number inside a value, however deep. */
-function numbersIn(value: unknown): number[] {
-  if (typeof value === 'number') {
-    return [value];
-  }
-  if (typeof value === 'object' && value !== null && !(value instanceof Date)) {
-    return Object.values(value).flatMap(numbersIn);
-  }
-  return [];
-}
-
 /** "Close to a 50% coin-flip" is what the prompt asks for, not a data claim. */
 const COIN_FLIP_PCT = 50;
 
@@ -115,10 +61,10 @@ export function inventedAmounts(
     ),
     ...amountsIn(prompt).map(({ value }) => value),
   ];
-  return amountsIn(answer)
-    .filter((amount) => amount.unit !== null)
-    .filter((amount) => !known.some((value) => matches(amount, value)))
-    .map(({ text }) => text);
+  return unbackedAmounts(
+    amountsIn(answer).filter((amount) => amount.unit !== null),
+    known,
+  );
 }
 
 /** Splits after a sentence ends, not inside "$48,719.50". */
@@ -142,7 +88,7 @@ function says(label: string, value: number | null): Check {
     : {
         label: `says ${label} (${value})`,
         pass: ({ answer }) =>
-          amountsIn(answer).some((amount) => matches(amount, value)),
+          amountsIn(answer).some((amount) => matchesValue(amount, value)),
       };
 }
 
@@ -158,7 +104,7 @@ function saysPercent(label: string, value: number | null): Check {
 
 function quotesPercent(text: string, value: number): boolean {
   return amountsIn(text).some(
-    (amount) => amount.unit === '%' && matches(amount, value),
+    (amount) => amount.unit === '%' && matchesValue(amount, value),
   );
 }
 

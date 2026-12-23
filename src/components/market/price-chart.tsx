@@ -11,16 +11,15 @@ type PriceChartProps = {
   rangeLabel: string;
 };
 
-const WIDTH = 820;
-const HEIGHT = 280;
-const PAD_TOP = 18;
-const PAD_BOTTOM = 30;
-const PAD_X = 8;
+const WIDTH = 100;
+const HEIGHT = 100;
+/** Room above and below the line, so its ends are not cut off. */
+const PAD_Y = 4;
 
 /**
- * A fuller price line for the detail page: area fill, min/max guide lines, and
- * date endpoints. Points are evenly spaced by index; the honest gap count is
- * surfaced separately on the page rather than drawn as breaks.
+ * A fuller price line for the detail page, with date endpoints. Points are evenly
+ * spaced by index; the honest gap count is surfaced separately on the page rather
+ * than drawn as breaks.
  */
 export function PriceChart({
   points,
@@ -31,7 +30,7 @@ export function PriceChart({
   const last = points[points.length - 1];
   if (points.length < 2 || first === undefined || last === undefined) {
     return (
-      <div className='flex h-48 items-center justify-center rounded-lg border border-line bg-surface text-sm text-muted'>
+      <div className='flex h-48 items-center justify-center text-muted'>
         Not enough data to chart this range.
       </div>
     );
@@ -42,73 +41,41 @@ export function PriceChart({
   const max = Math.max(...prices);
   const span = max - min || 1;
 
-  const plotWidth = WIDTH - PAD_X * 2;
-  const plotHeight = HEIGHT - PAD_TOP - PAD_BOTTOM;
-  const step = plotWidth / (points.length - 1);
-
+  const step = WIDTH / (points.length - 1);
   const coords = points.map((point, index) => {
-    const x = PAD_X + index * step;
-    const y = PAD_TOP + (1 - (point.price - min) / span) * plotHeight;
-    return `${x.toFixed(2)},${y.toFixed(2)}`;
+    const y = PAD_Y + (1 - (point.price - min) / span) * (HEIGHT - 2 * PAD_Y);
+    return `${(index * step).toFixed(2)},${y.toFixed(2)}`;
   });
-
   const line = `M${coords.join(' L')}`;
-  const baseY = PAD_TOP + plotHeight;
-  const area = `${line} L${(PAD_X + plotWidth).toFixed(2)},${baseY} L${PAD_X},${baseY} Z`;
 
   return (
-    <svg
-      viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
-      className='h-auto w-full'
-      role='img'
-      aria-label={`Price history over the ${rangeLabel} window`}
-    >
-      <defs>
-        <linearGradient id='chart-fill' x1='0' y1='0' x2='0' y2='1'>
-          <stop offset='0%' stopColor={color} stopOpacity='0.2' />
-          <stop offset='100%' stopColor={color} stopOpacity='0' />
-        </linearGradient>
-      </defs>
-
-      <line
-        x1={PAD_X}
-        y1={PAD_TOP}
-        x2={WIDTH - PAD_X}
-        y2={PAD_TOP}
-        className='stroke-line'
-        strokeDasharray='3 5'
-      />
-      <line
-        x1={PAD_X}
-        y1={baseY}
-        x2={WIDTH - PAD_X}
-        y2={baseY}
-        className='stroke-line'
-        strokeDasharray='3 5'
-      />
-
-      <path d={area} fill='url(#chart-fill)' />
-      <path
-        d={line}
-        fill='none'
-        stroke={color}
-        strokeWidth='2'
-        strokeLinejoin='round'
-        strokeLinecap='round'
-        vectorEffect='non-scaling-stroke'
-      />
-
-      <text x={PAD_X} y={HEIGHT - 10} className='fill-faint font-mono text-[11px]'>
-        {formatShortDate(first.ts)}
-      </text>
-      <text
-        x={WIDTH - PAD_X}
-        y={HEIGHT - 10}
-        textAnchor='end'
-        className='fill-faint font-mono text-[11px]'
+    <div>
+      <svg
+        viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+        preserveAspectRatio='none'
+        className='h-56 w-full sm:h-72'
+        role='img'
+        aria-label={`Price history over the ${rangeLabel} window`}
       >
-        {formatShortDate(last.ts)}
-      </text>
-    </svg>
+        <path
+          d={`${line} L${WIDTH},${HEIGHT} L0,${HEIGHT} Z`}
+          fill={color}
+          fillOpacity='0.1'
+        />
+        <path
+          d={line}
+          fill='none'
+          stroke={color}
+          strokeWidth='2.5'
+          strokeLinejoin='round'
+          strokeLinecap='round'
+          vectorEffect='non-scaling-stroke'
+        />
+      </svg>
+      <p className='mt-2 flex justify-between text-sm text-muted'>
+        <span>{formatShortDate(first.ts)}</span>
+        <span>{formatShortDate(last.ts)}</span>
+      </p>
+    </div>
   );
 }

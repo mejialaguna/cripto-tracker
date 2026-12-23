@@ -1,55 +1,51 @@
 @import 'tailwindcss';
 
+/* Dark when the visitor chose it, or when their device asks and they did not. */
+@custom-variant dark {
+  &:where([data-theme='dark'] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme='light']) *) {
+      @slot;
+    }
+  }
+}
+
+/* Each colour is `light-dark(light, dark)`; `color-scheme` below picks one. All
+   text colours have a contrast of at least 4.5:1 on `bg` and `surface`. */
 @theme {
-  --color-bg: #0b0a09;
-  --color-surface: #141210;
-  --color-surface-2: #1b1714;
-  --color-line: #2a2621;
-  --color-ink: #f3efe6;
-  --color-muted: #9b9384;
-  --color-faint: #8a8272; /* AA-contrast (~4.5:1) for small muted labels */
-  --color-up: #57c98a;
-  --color-down: #e0685e;
-  --color-signal: #eaa63c;
+  --color-bg: light-dark(#f5f5f3, #25282d);
+  --color-surface: light-dark(#ffffff, #2e3238);
+  --color-surface-2: light-dark(#ecece8, #3a3f47);
+  --color-line: light-dark(#dcdcd6, #454b54);
+  --color-ink: light-dark(#24262b, #e6e7e9);
+  --color-muted: light-dark(#575a61, #b4b8bf);
+  --color-faint: light-dark(#62656c, #a8adb5);
+  --color-up: light-dark(#1d7a4c, #7fcf9f);
+  --color-down: light-dark(#b8433a, #f0968c);
+  --color-signal: light-dark(#2f55b8, #a9c0ff);
 
   --font-display: var(--font-fraunces), Georgia, 'Times New Roman', serif;
-  --font-mono: var(--font-plex), ui-monospace, 'SFMono-Regular', monospace;
+  --font-sans: var(--font-plex), system-ui, sans-serif;
+}
+
+:root {
+  color-scheme: light dark;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
 }
 
 body {
   background-color: var(--color-bg);
   color: var(--color-ink);
-  font-family: var(--font-mono);
-}
-
-/* Atmosphere: a warm signal glow up top and a faint grain over the canvas. */
-body::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  background:
-    radial-gradient(
-      120% 80% at 50% -12%,
-      rgba(234, 166, 60, 0.1),
-      transparent 58%
-    ),
-    radial-gradient(
-      70% 46% at 100% 0%,
-      rgba(87, 201, 138, 0.05),
-      transparent 55%
-    );
-}
-
-body::after {
-  content: '';
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  opacity: 0.035;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  font-family: var(--font-sans);
 }
 
 @keyframes rise {
@@ -67,11 +63,11 @@ body::after {
   0%,
   100% {
     opacity: 1;
-    box-shadow: 0 0 0 0 rgba(87, 201, 138, 0.5);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-up) 50%, transparent);
   }
   50% {
     opacity: 0.45;
-    box-shadow: 0 0 0 4px rgba(87, 201, 138, 0);
+    box-shadow: 0 0 0 4px transparent;
   }
 }
 

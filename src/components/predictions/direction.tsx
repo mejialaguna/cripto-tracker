@@ -26,7 +26,7 @@ export function DirectionBadge({
 }): ReactNode {
   const { textClass, arrow } = DIRECTION_STYLE[direction];
   return (
-    <span className={`font-mono ${textClass}`}>
+    <span className={textClass}>
       <span aria-hidden='true'>{arrow}</span> {direction}
     </span>
   );

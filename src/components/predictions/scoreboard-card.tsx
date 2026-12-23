@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 
+import { CoinMark } from '@/components/market/coin-mark';
 import { formatUpdated } from '@/lib/format';
 import type { CoinScoreboard, SharedHourScore } from '@/lib/predictions/read';
 
@@ -28,17 +29,15 @@ export function ScoreboardCard({
     >
       <header className='flex items-center justify-between gap-3 border-b border-line pb-3'>
         <div className='flex items-center gap-3'>
-          <span className='flex size-9 items-center justify-center rounded-md border border-line bg-surface-2 font-display text-lg text-ink'>
-            {coin.symbol.slice(0, 1)}
-          </span>
-          <div>
-            <p className='font-mono text-sm font-medium tracking-wide text-ink'>
-              {coin.symbol}
-            </p>
-            <p className='font-display text-sm text-muted'>{coin.name}</p>
+          <CoinMark symbol={coin.symbol} />
+          <div className='leading-snug'>
+            <h2 className='text-[1.0625rem] font-semibold text-ink'>
+              {coin.name}
+            </h2>
+            <p className='text-sm text-muted'>{coin.symbol}</p>
           </div>
         </div>
-        <span className='rounded-full border border-line bg-surface-2 px-2 py-0.5 font-mono text-[10px] uppercase tracking-widest text-faint'>
+        <span className='rounded-full bg-surface-2 px-3 py-1 text-sm text-muted'>
           Shadow test
         </span>
       </header>
@@ -47,17 +46,19 @@ export function ScoreboardCard({
         {coin.models.map((model) => (
           <div
             key={model.modelVersion}
-            className='flex items-center justify-between gap-3 font-mono text-sm'
+            className='flex items-center justify-between gap-3'
           >
             <span className='text-ink'>{modelLabel(model.modelVersion)}</span>
             <span className='flex items-center gap-3 tabular-nums'>
-              <span className='text-faint'>
+              <span className='text-sm text-muted'>
                 {model.scored}/{model.made} scored
               </span>
               <span
-                className={
-                  model.accuracyPct === null ? 'text-faint' : 'text-signal'
-                }
+                className={`w-11 text-right ${
+                  model.accuracyPct === null
+                    ? 'text-faint'
+                    : 'font-semibold text-ink'
+                }`}
               >
                 {model.accuracyPct === null
                   ? '—'
@@ -69,7 +70,7 @@ export function ScoreboardCard({
       </div>
 
       {anyScored && (
-        <p className='font-mono text-[11px] leading-relaxed text-faint'>
+        <p className='text-sm text-muted'>
           Each percent covers all hours of that model. They started at different
           times, so compare them over the same hours
           {sharedHours > 0 ? ' below' : ', once every model has some'}.
@@ -77,7 +78,7 @@ export function ScoreboardCard({
       )}
 
       {!anyScored && (
-        <p className='rounded-lg border border-dashed border-line bg-surface-2/50 p-3 font-mono text-xs leading-relaxed text-muted'>
+        <p className='rounded-lg border border-dashed border-line p-3 text-sm text-muted'>
           No calls scored yet. Each prediction is graded one hour later, when
           its target hour arrives — accuracy fills in after the next
           collections.
@@ -86,11 +87,11 @@ export function ScoreboardCard({
 
       {sharedHours > 0 && (
         <div className='border-t border-line pt-3'>
-          <p className='mb-2 text-[10px] uppercase tracking-widest text-faint'>
+          <p className='mb-2 font-semibold text-ink'>
             Fair comparison · same {sharedHours}{' '}
             {sharedHours === 1 ? 'hour' : 'hours'}
           </p>
-          <ul className='flex flex-col gap-1.5 font-mono text-xs'>
+          <ul className='flex flex-col gap-1.5 text-sm'>
             {shared.map(({ modelVersion, correct, scored }) => (
               <li
                 key={modelVersion}
@@ -108,16 +109,14 @@ export function ScoreboardCard({
 
       {coin.recent.length > 0 && (
         <div className='border-t border-line pt-3'>
-          <p className='mb-2 text-[10px] uppercase tracking-widest text-faint'>
-            Recent calls
-          </p>
-          <ul className='flex flex-col gap-1.5 font-mono text-xs'>
+          <p className='mb-2 font-semibold text-ink'>Recent calls</p>
+          <ul className='flex flex-col gap-1.5 text-sm'>
             {coin.recent.map((prediction) => (
               <li
                 key={`${prediction.modelVersion}-${prediction.targetBucketTs.toISOString()}`}
-                className='flex items-center justify-between gap-2'
+                className='flex flex-wrap items-center justify-between gap-x-3'
               >
-                <span className='text-faint'>
+                <span className='tabular-nums text-muted'>
                   {formatUpdated(prediction.targetBucketTs)}
                 </span>
                 <span className='flex items-center gap-2'>

@@ -107,14 +107,14 @@ export function ChatPanel({ hasNews }: { hasNews: boolean }): ReactNode {
   }
 
   return (
-    <section className='rise mt-8 flex flex-col gap-6'>
+    <section className='rise mt-6 flex flex-col gap-6'>
       <div aria-live='polite' className='flex flex-col gap-6'>
         {entries.map((entry) => (
           <article key={entry.id} className='flex flex-col gap-3'>
             <Question text={entry.question} />
             <Answer text={entry.answer} sources={entry.sources} />
             {entry.newsLimitReached && (
-              <p className='rounded-lg border border-line bg-surface p-4 font-mono text-xs leading-relaxed text-signal'>
+              <p className='rounded-lg border border-line bg-surface p-4 text-sm text-ink'>
                 News search is busy: this site can search the news up to{' '}
                 {NEWS_SEARCHES_PER_MINUTE} times per minute, for all visitors
                 together. Ask again in a minute to include news.
@@ -126,7 +126,7 @@ export function ChatPanel({ hasNews }: { hasNews: boolean }): ReactNode {
         {pending !== null && (
           <div className='flex flex-col gap-3'>
             <Question text={pending} />
-            <p className='flex items-center gap-2 font-mono text-xs text-muted'>
+            <p className='flex items-center gap-2 text-muted'>
               <span className='pulse-dot inline-block size-2 rounded-full bg-up' />
               Reading the data…
             </p>
@@ -134,15 +134,15 @@ export function ChatPanel({ hasNews }: { hasNews: boolean }): ReactNode {
         )}
 
         {failure !== null && (
-          <p className='rounded-lg border border-line bg-surface p-4 font-mono text-xs leading-relaxed text-down'>
+          <p className='rounded-lg border border-line bg-surface p-4 text-down'>
             {FAILURE_TEXT[failure]}
           </p>
         )}
 
         {failure === 'budget_reached' && entries.length === 0 && (
           <article className='flex flex-col gap-3 rounded-xl border border-dashed border-line p-5'>
-            <p className='font-mono text-xs leading-relaxed text-muted'>
-              <strong className='font-semibold text-signal'>
+            <p className='text-sm text-muted'>
+              <strong className='font-semibold text-ink'>
                 Saved example from {SAVED_EXAMPLE.date}.
               </strong>{' '}
               A real answer from this AI. The numbers are from that day.
@@ -167,7 +167,7 @@ export function ChatPanel({ hasNews }: { hasNews: boolean }): ReactNode {
                 <button
                   type='button'
                   onClick={() => void submit(suggestion)}
-                  className='cursor-pointer rounded-lg border border-line bg-surface px-4 py-2 text-left font-mono text-xs text-muted transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-signal'
+                  className='min-h-11 cursor-pointer rounded-lg border border-line bg-surface px-4 py-2 text-left text-ink transition-colors hover:border-signal focus-visible:outline-2 focus-visible:outline-signal'
                 >
                   {suggestion}
                 </button>
@@ -189,12 +189,12 @@ export function ChatPanel({ hasNews }: { hasNews: boolean }): ReactNode {
           maxLength={MAX_QUESTION_CHARS}
           autoComplete='off'
           placeholder='Ask about a coin or the predictions'
-          className='min-w-0 flex-1 rounded-lg border border-faint bg-surface px-4 py-3 font-mono text-sm text-ink placeholder:text-faint focus-visible:outline-2 focus-visible:outline-signal'
+          className='min-w-0 flex-1 rounded-lg border border-faint bg-surface px-4 py-3 text-ink placeholder:text-faint focus-visible:outline-2 focus-visible:outline-signal'
         />
         <button
           type='submit'
           disabled={pending !== null || draft.trim() === ''}
-          className='cursor-pointer rounded-lg border border-line bg-surface-2 px-5 py-3 font-mono text-xs uppercase tracking-widest text-signal transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-signal disabled:cursor-not-allowed disabled:text-faint'
+          className='cursor-pointer rounded-lg bg-signal px-6 py-3 font-semibold text-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-faint'
         >
           Ask
         </button>
@@ -211,7 +211,7 @@ function Question({
   label?: string;
 }): ReactNode {
   return (
-    <p className='wrap-anywhere font-display text-lg text-ink'>
+    <p className='wrap-anywhere text-lg font-semibold text-ink'>
       <span className='sr-only'>{label}</span>
       {text}
     </p>
@@ -230,11 +230,11 @@ function Answer({
   const stories = sources.filter(({ href }) => !href.startsWith('/'));
   return (
     <div className='rounded-xl border border-line bg-surface p-5'>
-      <p className='whitespace-pre-wrap wrap-anywhere font-mono text-sm leading-relaxed text-ink'>
+      <p className='whitespace-pre-wrap wrap-anywhere leading-relaxed text-ink'>
         {text}
       </p>
       {pages.length > 0 && (
-        <p className='mt-4 flex flex-wrap gap-x-4 gap-y-1 border-t border-line pt-3 font-mono text-[11px] text-faint'>
+        <p className='mt-4 flex flex-wrap gap-x-4 gap-y-1 border-t border-line pt-3 text-sm text-muted'>
           <span>Data used:</span>
           {pages.map((source) => (
             <SourceLink key={source.href} source={source} />
@@ -242,7 +242,7 @@ function Answer({
         </p>
       )}
       {stories.length > 0 && (
-        <div className='mt-4 border-t border-line pt-3 font-mono text-[11px] leading-relaxed text-faint'>
+        <div className='mt-4 border-t border-line pt-3 text-sm text-muted'>
           <p>
             News stories, found with{' '}
             <SourceLink

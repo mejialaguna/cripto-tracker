@@ -75,26 +75,33 @@ export function LiveMarket({
     0,
     ...Object.values(ticks).map((list) => list.at(-1)?.ts ?? 0),
   );
-  const isLive = now !== null && newest > 0 && now - newest < LIVE_FOR_MS;
+  const isFresh = (ts: number): boolean =>
+    now !== null && now - ts < LIVE_FOR_MS;
+  const isLive = isFresh(newest);
 
   return (
     <>
-      {/* One line or two by screen size only, so the cards never jump. */}
-      <div className='mt-8 flex flex-col gap-1 font-mono text-xs text-muted lg:flex-row lg:items-center lg:justify-between'>
-        <p className='flex items-center gap-2'>
-          <span
-            aria-hidden
-            className={`inline-block size-2 rounded-full ${isLive ? 'pulse-dot bg-up' : 'bg-faint'}`}
-          />
-          {isLive
-            ? `Live · price from ${ageOf(now - newest)}`
-            : 'Hourly prices'}
-        </p>
-        <p id={HINT_ID} className='text-faint'>
-          Last 24 hours · drag across a graph or use the arrow keys to look back
-        </p>
+      {/* Lines break by screen size only, so the cards never jump. */}
+      <div className='flex flex-col gap-2 lg:flex-row lg:items-end lg:justify-between'>
+        <h1 className='font-display text-3xl font-medium text-ink'>
+          Last 24 hours
+        </h1>
+        <div className='text-muted lg:text-right'>
+          <p className='flex items-center gap-2 lg:justify-end'>
+            <span
+              aria-hidden
+              className={`inline-block size-2 rounded-full ${isLive ? 'pulse-dot bg-up' : 'bg-faint'}`}
+            />
+            {isLive
+              ? `Live · price from ${ageOf((now ?? newest) - newest)}`
+              : 'Hourly prices'}
+          </p>
+          <p id={HINT_ID} className='text-sm'>
+            Drag across a graph or use the arrow keys to look back
+          </p>
+        </div>
       </div>
-      <section className='mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3'>
+      <section className='mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3'>
         {coins.map((coin, index) => (
           <CoinCard
             key={coin.assetId}
@@ -102,7 +109,7 @@ export function LiveMarket({
             live={(ticks[coin.symbol] ?? []).filter(
               ({ ts }) => ts > coin.updatedAt.getTime(),
             )}
-            isLive={isLive}
+            isLive={isFresh(ticks[coin.symbol]?.at(-1)?.ts ?? 0)}
             hintId={HINT_ID}
             index={index}
           />

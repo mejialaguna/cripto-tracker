@@ -2,7 +2,11 @@ import './globals.css';
 
 import type { ReactNode } from 'react';
 
-import { Fraunces, IBM_Plex_Mono } from 'next/font/google';
+import { Fraunces, IBM_Plex_Sans } from 'next/font/google';
+
+import { SiteHeader } from '@/components/site/site-header';
+import { THEME_SCRIPT } from '@/components/site/theme';
+import { isChatEnabled } from '@/lib/ai/chat/enabled';
 
 import type { Metadata } from 'next';
 
@@ -12,7 +16,7 @@ const display = Fraunces({
   display: 'swap',
 });
 
-const mono = IBM_Plex_Mono({
+const sans = IBM_Plex_Sans({
   subsets: ['latin'],
   weight: ['400', '500', '600'],
   variable: '--font-plex',
@@ -31,8 +35,19 @@ export default function RootLayout({
   children: ReactNode;
 }): ReactNode {
   return (
-    <html lang='en' className={`${display.variable} ${mono.variable}`}>
-      <body className='min-h-screen antialiased'>{children}</body>
+    // The script below can set `data-theme` before React starts.
+    <html
+      lang='en'
+      className={`${display.variable} ${sans.variable}`}
+      suppressHydrationWarning
+    >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
+      <body className='min-h-screen antialiased'>
+        <SiteHeader hasChat={isChatEnabled()} />
+        <div className='mx-auto max-w-6xl px-5 pt-8 pb-10'>{children}</div>
+      </body>
     </html>
   );
 }

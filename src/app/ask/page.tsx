@@ -1,7 +1,5 @@
 import type { ReactNode } from 'react';
 
-import Link from 'next/link';
-
 import { ChatPanel } from '@/components/chat/chat-panel';
 import { env } from '@/env';
 import { NEWS_SEARCHES_PER_MINUTE } from '@/lib/ai/chat/contract';
@@ -20,22 +18,12 @@ export const metadata: Metadata = {
 export default function AskPage(): ReactNode {
   const hasNews = isNewsEnabled();
   return (
-    <main className='relative z-10 mx-auto min-h-screen max-w-3xl px-5 py-12 sm:px-8 sm:py-16'>
-      <Link
-        href='/'
-        className='font-mono text-xs uppercase tracking-widest text-muted transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-signal'
-      >
-        ← Market
-      </Link>
-
-      <header className='rise mt-6 border-b border-line pb-5'>
-        <p className='font-mono text-xs uppercase tracking-[0.3em] text-signal'>
-          AI Assistant
-        </p>
-        <h1 className='mt-2 font-display text-4xl leading-none text-ink sm:text-5xl'>
-          Ask the <span className='italic text-muted'>Ledger</span>
+    <main>
+      <header className='rise max-w-3xl'>
+        <h1 className='font-display text-3xl font-medium text-ink'>
+          Ask the AI
         </h1>
-        <p className='mt-3 max-w-2xl font-mono text-xs leading-relaxed text-muted'>
+        <p className='mt-3 text-muted'>
           An AI agent that looks up this site&apos;s own prices and prediction
           scores to answer you.{' '}
           {hasNews
@@ -46,12 +34,12 @@ export default function AskPage(): ReactNode {
       </header>
 
       {isChatEnabled() ? (
-        <>
+        <div className='max-w-3xl'>
           <aside
             aria-label='About AI answers'
-            className='rise mt-6 rounded-lg border border-signal/40 bg-surface p-4 font-mono text-xs leading-relaxed text-muted'
+            className='rise mt-6 rounded-lg border border-line bg-surface p-4 text-sm text-muted'
           >
-            <strong className='font-semibold text-signal'>
+            <strong className='font-semibold text-ink'>
               AI can make mistakes.
             </strong>{' '}
             Check important facts yourself; the links under each answer show the
@@ -61,19 +49,17 @@ export default function AskPage(): ReactNode {
               ' For a news search, the AI sends search words based on your question to an outside AI service.'}
           </aside>
           <ChatPanel hasNews={hasNews} />
-        </>
+        </div>
       ) : (
-        <div className='rise mt-8 rounded-xl border border-dashed border-line bg-surface/50 p-10 text-center'>
-          <p className='font-display text-xl text-ink'>
+        <div className='rise mt-6 rounded-xl border border-dashed border-line bg-surface p-10 text-center'>
+          <p className='font-display text-2xl font-medium text-ink'>
             The AI is switched off
           </p>
-          <p className='mt-2 font-mono text-sm text-muted'>
-            Prices and predictions still work.
-          </p>
+          <p className='mt-2 text-muted'>Prices and predictions still work.</p>
         </div>
       )}
 
-      <footer className='mt-12 border-t border-line pt-4 font-mono text-[11px] leading-relaxed text-faint'>
+      <footer className='mt-10 border-t border-line pt-4 text-sm text-muted'>
         Up to {env.AI_VISITOR_DAILY_QUESTIONS} questions per visitor per day,
         under one daily spending cap ·{' '}
         {hasNews &&

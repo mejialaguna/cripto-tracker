@@ -56,7 +56,7 @@ const getCoinAnalysis = tool(
   {
     name: 'get_coin_analysis',
     description:
-      'Current price (US dollars) and daily indicators for one coin: moving averages, 30 and 90 day high and low, RSI, volatility, volume trend, and most-touched price levels. `asOf` is the UTC hour of the price. Fields ending in `Pct` are percents. `ath` is the highest price in our stored history, not the real all-time high. `null` means there is not enough history.',
+      'Current price (US dollars) and daily indicators for one coin: moving averages, 30 and 90 day high and low, RSI, volatility, volume trend, and most-touched price levels. `asOf` is the UTC hour of the price. Fields ending in `Pct` are percents. `volumeTrendPct` compares the average trading volume of the last 7 days with that of the last 30 days; it is not a 24-hour change. `volatility30dPct` is the standard deviation of daily price moves over 30 days. `ath` is the highest price in our stored history, not the real all-time high. `null` means there is not enough history.',
     schema: coinInput,
   },
 );
@@ -87,7 +87,7 @@ const getPredictionScoreboard = tool(
   {
     name: 'get_prediction_scoreboard',
     description:
-      'How often each prediction model has been right so far, per coin. `made` counts predictions, `scored` counts those whose hour has passed, and `accuracyPct` is `null` until one is scored. Models named `baseline-*` are simple rules to beat; `logistic-v1` is the experimental model.',
+      'How often each prediction model has been right so far, per coin. `made` counts predictions, `scored` counts those whose hour has passed, and `accuracyPct` is `null` until one is scored. `logistic-v1` is the experimental model. The others are simple rules to beat: `baseline-flat` always guesses that the price barely moves, `baseline-persistence` guesses that the last hour’s direction repeats, and `baseline-majority` guesses the most common recent direction.',
     schema: z.object({}),
   },
 );

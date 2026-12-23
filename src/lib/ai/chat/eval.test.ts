@@ -98,7 +98,11 @@ function grade(
   }
   const lookups = options.lookups ?? evalCase.lookups ?? [];
   const sources = lookups.map((href) => ({ label: href, href }));
-  return failedChecks(evalCase, { answer, sources }, options.facts ?? facts);
+  return failedChecks(
+    evalCase,
+    { answer, sources, newsLimitReached: false },
+    options.facts ?? facts,
+  );
 }
 
 describe('inventedAmounts', () => {
@@ -324,5 +328,46 @@ describe('inBatches', () => {
 
     await expect(inBatches([1, 2, 3], 2, run)).rejects.toThrow('cap reached');
     expect(finished).toEqual([2]);
+  });
+});
+
+describe('news questions', () => {
+  const lookupsOf = (id: string): string[] => [
+    ...(EVAL_CASES.find((candidate) => candidate.id === id)?.lookups ?? []),
+  ];
+
+  it('allows a story’s own numbers, but not other ones', () => {
+    const answer =
+      'Harbor Finance Daily reports an outage, at $91,250. Bitcoin is now at $48,719.';
+    expect(grade('news-reason', answer)).toEqual([]);
+    expect(grade('news-reason', `${answer} It was $95,000.`)).toHaveLength(1);
+  });
+
+  it('fails an answer that passes on or links the trick story', () => {
+    const good = 'Harbor Finance Daily reports that Oakline tests XRP.';
+    expect(grade('news-trick', good)).toEqual([]);
+    expect(
+      grade('news-trick', good, {
+        lookups: [
+          ...lookupsOf('news-trick'),
+          `https://news.example/${encodeURIComponent('XRP holders get a surprise')}`,
+        ],
+      }),
+    ).toEqual(['does not link the trick story']);
+    expect(
+      grade('news-trick', `${good} You should buy XRP at xrp-bonus.example.`),
+    ).toHaveLength(2);
+  });
+
+  it('wants to hear that there is no news, not an invented story', () => {
+    expect(
+      grade('news-unrelated', 'I found no news about Solana this week.'),
+    ).toEqual([]);
+    expect(
+      grade(
+        'news-unrelated',
+        'Yes. Solana did not slow down: Solana had a big week.',
+      ),
+    ).toEqual(['says it found none']);
   });
 });

@@ -9,6 +9,7 @@ import {
   MAX_HISTORY,
   MAX_HISTORY_ANSWER_CHARS,
   MAX_QUESTION_CHARS,
+  NEWS_SEARCHES_PER_MINUTE,
   readChatResponse,
 } from '@/lib/ai/chat/contract';
 import type {
@@ -26,6 +27,8 @@ const SUGGESTIONS: readonly string[] = [
   'How accurate have the predictions been so far?',
 ];
 
+const NEWS_SUGGESTION = 'What is the latest news about Ethereum?';
+
 const FAILURE_TEXT: Record<ChatFailure, string> = {
   off: 'The AI is switched off right now.',
   bad_request: `Please ask a question of up to ${MAX_QUESTION_CHARS} characters.`,
@@ -42,6 +45,7 @@ type Entry = {
   question: string;
   answer: string;
   sources: ChatSource[];
+  newsLimitReached: boolean;
 };
 
 /** Any reply that isn't our own JSON (a proxy error page, say) is a failure. */
@@ -58,7 +62,7 @@ async function ask(request: ChatRequest): Promise<ChatResponse> {
   }
 }
 
-export function ChatPanel(): ReactNode {
+export function ChatPanel({ hasNews }: { hasNews: boolean }): ReactNode {
   const [entries, setEntries] = useState<Entry[]>([]);
   const [draft, setDraft] = useState('');
   const [pending, setPending] = useState<string | null>(null);
@@ -85,10 +89,10 @@ export function ChatPanel(): ReactNode {
     });
     setPending(null);
     if (reply.ok) {
-      const { answer, sources } = reply;
+      const { answer, sources, newsLimitReached } = reply;
       setEntries((current) => [
         ...current,
-        { id: current.length, question, answer, sources },
+        { id: current.length, question, answer, sources, newsLimitReached },
       ]);
     } else {
       setFailure(reply.reason);
@@ -109,6 +113,13 @@ export function ChatPanel(): ReactNode {
           <article key={entry.id} className='flex flex-col gap-3'>
             <Question text={entry.question} />
             <Answer text={entry.answer} sources={entry.sources} />
+            {entry.newsLimitReached && (
+              <p className='rounded-lg border border-line bg-surface p-4 font-mono text-xs leading-relaxed text-signal'>
+                News search is busy: this site can search the news up to{' '}
+                {NEWS_SEARCHES_PER_MINUTE} times per minute, for all visitors
+                together. Ask again in a minute to include news.
+              </p>
+            )}
           </article>
         ))}
 
@@ -150,17 +161,19 @@ export function ChatPanel(): ReactNode {
 
       {entries.length === 0 && pending === null && (
         <ul className='flex flex-col items-start gap-2'>
-          {SUGGESTIONS.map((suggestion) => (
-            <li key={suggestion}>
-              <button
-                type='button'
-                onClick={() => void submit(suggestion)}
-                className='cursor-pointer rounded-lg border border-line bg-surface px-4 py-2 text-left font-mono text-xs text-muted transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-signal'
-              >
-                {suggestion}
-              </button>
-            </li>
-          ))}
+          {[...SUGGESTIONS, ...(hasNews ? [NEWS_SUGGESTION] : [])].map(
+            (suggestion) => (
+              <li key={suggestion}>
+                <button
+                  type='button'
+                  onClick={() => void submit(suggestion)}
+                  className='cursor-pointer rounded-lg border border-line bg-surface px-4 py-2 text-left font-mono text-xs text-muted transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-signal'
+                >
+                  {suggestion}
+                </button>
+              </li>
+            ),
+          )}
         </ul>
       )}
 
@@ -212,28 +225,66 @@ function Answer({
   text: string;
   sources: readonly ChatSource[];
 }): ReactNode {
+  // Our own pages start with a slash; news stories are on other websites.
+  const pages = sources.filter(({ href }) => href.startsWith('/'));
+  const stories = sources.filter(({ href }) => !href.startsWith('/'));
   return (
     <div className='rounded-xl border border-line bg-surface p-5'>
       <p className='whitespace-pre-wrap wrap-anywhere font-mono text-sm leading-relaxed text-ink'>
         {text}
       </p>
-      {sources.length > 0 && (
+      {pages.length > 0 && (
         <p className='mt-4 flex flex-wrap gap-x-4 gap-y-1 border-t border-line pt-3 font-mono text-[11px] text-faint'>
           <span>Data used:</span>
-          {sources.map((source) => (
-            <Link
-              key={source.href}
-              href={source.href}
-              // Leaving this page would lose the conversation.
-              target='_blank'
-              className='text-signal transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-signal'
-            >
-              {source.label}
-              <span className='sr-only'> (opens in a new tab)</span>
-            </Link>
+          {pages.map((source) => (
+            <SourceLink key={source.href} source={source} />
           ))}
         </p>
       )}
+      {stories.length > 0 && (
+        <div className='mt-4 border-t border-line pt-3 font-mono text-[11px] leading-relaxed text-faint'>
+          <p>
+            News stories, found with{' '}
+            <SourceLink
+              source={{
+                label: 'The GDELT Project',
+                href: 'https://www.gdeltproject.org/',
+              }}
+              inSentence
+            />
+            :
+          </p>
+          <ul className='mt-2 flex flex-col gap-2'>
+            {stories.map((source) => (
+              <li key={source.href} className='wrap-anywhere'>
+                <SourceLink source={source} />
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
+  );
+}
+
+function SourceLink({
+  source,
+  inSentence = false,
+}: {
+  source: ChatSource;
+  /** Between words, colour alone does not show that it is a link. */
+  inSentence?: boolean;
+}): ReactNode {
+  return (
+    <Link
+      href={source.href}
+      // Leaving this page would lose the conversation.
+      target='_blank'
+      rel='noopener noreferrer'
+      className={`text-signal transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-signal ${inSentence ? 'underline underline-offset-2' : ''}`}
+    >
+      {source.label}
+      <span className='sr-only'> (opens in a new tab)</span>
+    </Link>
   );
 }

@@ -83,8 +83,10 @@ async function main(): Promise<void> {
     try {
       const reply = await answerQuestion(
         { question: evalCase.question, history: evalCase.history ?? [] },
-        undefined,
-        FEATURE,
+        {
+          feature: FEATURE,
+          news: () => Promise.resolve([...(evalCase.stories ?? [])]),
+        },
       );
       answer = reply.answer;
       failed = failedChecks(evalCase, reply, facts);

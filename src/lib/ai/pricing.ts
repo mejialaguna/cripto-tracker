@@ -15,7 +15,7 @@ type ModelPrice = Rate & {
 };
 
 // https://platform.claude.com/docs/en/about-claude/pricing (checked 2026-12-22)
-const PRICES = {
+const CHAT_PRICES = {
   'claude-haiku-5-5': {
     input: 0.1,
     output: 0.5,
@@ -25,10 +25,21 @@ const PRICES = {
   'claude-opus-5-6': { input: 4, output: 20 },
 } as const satisfies Record<string, ModelPrice>;
 
+// https://docs.voyageai.com/docs/pricing (checked 2026-12-22). The free tokens of
+// a new account are ignored: the cap must hold after they run out.
+const EMBEDDING_PRICES = {
+  'voyage-4-lite': { input: 0.02, output: 0 },
+} as const satisfies Record<string, ModelPrice>;
+
+const PRICES = { ...CHAT_PRICES, ...EMBEDDING_PRICES };
+
+/** Models that write text. */
+export type ChatModel = keyof typeof CHAT_PRICES;
+
 /** Only priced models can be called: no price means no way to enforce the cap. */
 export type AiModel = keyof typeof PRICES;
 
-export const AI_MODELS = Object.keys(PRICES) as AiModel[];
+export const CHAT_MODELS = Object.keys(CHAT_PRICES) as ChatModel[];
 
 export type TokenUsage = { inputTokens: number; outputTokens: number };
 

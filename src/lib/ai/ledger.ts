@@ -66,6 +66,15 @@ export function countReportAttempt(
   return addWithinCap(day, 'report-attempts', 1, maxAttempts);
 }
 
+/** Count one news search of the whole site in this minute; false when over. */
+export function countNewsSearch(
+  now: Date,
+  maxPerMinute: number,
+): Promise<boolean> {
+  const [day = '', time = ''] = now.toISOString().split('T');
+  return addWithinCap(day, `news-search:${time.slice(0, 5)}`, 1, maxPerMinute);
+}
+
 export async function openUsage(entry: {
   day: string;
   feature: string;

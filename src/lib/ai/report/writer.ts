@@ -6,7 +6,7 @@ import { env } from '@/env';
 import { withDailyBudget } from '@/lib/ai/budget';
 import { PROVIDER_OVERHEAD_TOKENS, usageOf } from '@/lib/ai/model-usage';
 import { toModelJson } from '@/lib/ai/numbers';
-import type { AiModel, TokenUsage } from '@/lib/ai/pricing';
+import type { ChatModel, TokenUsage } from '@/lib/ai/pricing';
 
 import { draftProblems, parseDraft } from './draft';
 import { getReportFacts, latestHour } from './facts';
@@ -21,7 +21,7 @@ import type { ReportFacts } from './facts';
  * happens next.
  */
 
-export const REPORT_MODEL: AiModel = 'claude-opus-5-6';
+export const REPORT_MODEL: ChatModel = 'claude-opus-5-6';
 
 export const MAX_DRAFTS = 2;
 

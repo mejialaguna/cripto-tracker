@@ -1,3 +1,4 @@
+import { changeSince } from '@/lib/prices/change';
 import { highLow } from '@/lib/prices/high-low';
 import type { HighLow } from '@/lib/prices/high-low';
 import {
@@ -5,10 +6,13 @@ import {
   getGapReport,
   getHourlyRange,
   getLatestPrices,
+  getPastPrices,
 } from '@/lib/prices/read';
 import type { Candle, LatestPrice } from '@/lib/prices/read';
 
-const DAY_MS = 24 * 60 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_HOURS = 24;
+const DAY_MS = DAY_HOURS * HOUR_MS;
 
 export type CoinRange = '7d' | '30d' | '90d';
 
@@ -27,7 +31,7 @@ export type CoinDetail = {
   history: HistoryPoint[];
   /** Hourly high and low in the window; null when it has no data. */
   extremes: HighLow | null;
-  /** Percent change across the window; null when there's no baseline point. */
+  /** Percent change across the window; null when its first hour is missing. */
   changePct: number | null;
   /** Missing hourly buckets in the window — honest coverage, not interpolated. */
   missingHours: number;
@@ -89,25 +93,21 @@ export async function getCoinDetail(
   }
 
   const to = new Date();
-  const from = new Date(to.getTime() - RANGE_DAYS[range] * DAY_MS);
+  const days = RANGE_DAYS[range];
+  const from = new Date(to.getTime() - days * DAY_MS);
 
-  const [{ history, extremes }, gaps] = await Promise.all([
+  const [{ history, extremes }, gaps, pastPrices] = await Promise.all([
     getHistory(coin.assetId, range, from, to),
     getGapReport(coin.assetId, from, to),
+    getPastPrices(coin, [days]),
   ]);
-
-  const baseline = history[0];
-  const changePct =
-    baseline && baseline.price > 0
-      ? ((coin.price - baseline.price) / baseline.price) * 100
-      : null;
 
   return {
     coin,
     range,
     history,
     extremes,
-    changePct,
+    changePct: changeSince(coin, pastPrices, days * DAY_HOURS),
     missingHours: gaps.length,
   };
 }

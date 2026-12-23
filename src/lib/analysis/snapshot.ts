@@ -1,6 +1,11 @@
+import { changeSince } from '@/lib/prices/change';
 import { highLow } from '@/lib/prices/high-low';
-import { getDailySeries, getLatestPrices } from '@/lib/prices/read';
-import type { Candle, LatestPrice } from '@/lib/prices/read';
+import {
+  getDailySeries,
+  getLatestPrices,
+  getPastPrices,
+} from '@/lib/prices/read';
+import type { Candle, LatestPrice, PricePoint } from '@/lib/prices/read';
 
 import {
   dailyReturns,
@@ -13,7 +18,11 @@ import {
 
 import type { PriceLevel } from './indicators';
 
-const DAY_MS = 24 * 60 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_HOURS = 24;
+const DAY_MS = DAY_HOURS * HOUR_MS;
+/** Days back that the price changes are measured from. */
+const CHANGE_DAYS = [1, 7, 30];
 // Enough daily history to fill a 200-day MA once the series is deep enough.
 const LOOKBACK_DAYS = 400;
 
@@ -28,6 +37,9 @@ export type AnalysisSnapshot = {
   };
   asOf: Date;
   price: number;
+  change24hPct: number | null;
+  change7dPct: number | null;
+  change30dPct: number | null;
   marketCap: number | null;
   volume24h: number | null;
   ma50: number | null;
@@ -74,13 +86,15 @@ export type RangeWindows = {
  * series (oldest → newest). Pure — no I/O — so it unit-tests with synthetic
  * candles; `getAnalysisSnapshot` supplies the real data. The 30 and 90 day ranges
  * have their own windows, because whole UTC days sliced off the series would miss
- * hours the coin page counts. ATH is within stored history only (labelled as such
- * downstream).
+ * hours the coin page counts. `pastPrices` has the prices 1, 7 and 30 days before
+ * the latest one, where they were recorded. ATH is within stored history only
+ * (labelled as such downstream).
  */
 export function buildAnalysisSnapshot(
   coin: LatestPrice,
   candles: Candle[],
   { last30d, last90d }: RangeWindows,
+  pastPrices: readonly Pick<PricePoint, 'bucketTs' | 'price'>[],
 ): AnalysisSnapshot {
   const closes = candles.map((candle) => candle.close);
   const ma200 = simpleMovingAverage(closes, 200);
@@ -110,6 +124,9 @@ export function buildAnalysisSnapshot(
     },
     asOf: coin.bucketTs,
     price: coin.price,
+    change24hPct: changeSince(coin, pastPrices, DAY_HOURS),
+    change7dPct: changeSince(coin, pastPrices, 7 * DAY_HOURS),
+    change30dPct: changeSince(coin, pastPrices, 30 * DAY_HOURS),
     marketCap: coin.marketCap,
     volume24h: coin.volume24h,
     ma50: simpleMovingAverage(closes, 50),
@@ -160,11 +177,17 @@ export async function getAnalysisSnapshot(
   const to = new Date();
   const lastDays = (days: number): Promise<Candle[]> =>
     getDailySeries(match.assetId, new Date(to.getTime() - days * DAY_MS), to);
-  const [candles, last30d, last90d] = await Promise.all([
+  const [candles, last30d, last90d, pastPrices] = await Promise.all([
     lastDays(LOOKBACK_DAYS),
     lastDays(30),
     lastDays(90),
+    getPastPrices(match, CHANGE_DAYS),
   ]);
 
-  return buildAnalysisSnapshot(match, candles, { last30d, last90d });
+  return buildAnalysisSnapshot(
+    match,
+    candles,
+    { last30d, last90d },
+    pastPrices,
+  );
 }

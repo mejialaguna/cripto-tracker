@@ -1,8 +1,23 @@
 /**
  * @jest-environment node
  */
-import { historyFromCandles, parseRange } from '@/lib/prices/detail';
+import { getAnalysisSnapshot } from '@/lib/analysis/snapshot';
+import {
+  getCoinDetail,
+  historyFromCandles,
+  parseRange,
+} from '@/lib/prices/detail';
+import { getMarketOverview } from '@/lib/prices/overview';
+import {
+  getDailySeries,
+  getGapReport,
+  getHourlyRange,
+  getLatestPrices,
+  getPastPrices,
+} from '@/lib/prices/read';
 import type { Candle } from '@/lib/prices/read';
+
+jest.mock('@/lib/prices/read');
 
 describe('parseRange', () => {
   it('accepts known ranges', () => {
@@ -46,5 +61,61 @@ describe('historyFromCandles', () => {
 
   it('has no high or low without data', () => {
     expect(historyFromCandles([])).toEqual({ history: [], extremes: null });
+  });
+});
+
+describe('the change over a window', () => {
+  const DAY_MS = 24 * 60 * 60 * 1000;
+  const bucketTs = new Date('2026-12-23T19:00:00Z');
+  const daysAgo = (days: number): Date =>
+    new Date(bucketTs.getTime() - days * DAY_MS);
+
+  it('is the same on the pages and in the chat', async () => {
+    jest.mocked(getLatestPrices).mockResolvedValue([
+      {
+        assetId: 1,
+        coingeckoId: 'bitcoin',
+        symbol: 'BTC',
+        name: 'Bitcoin',
+        bucketTs,
+        price: 100,
+        marketCap: null,
+        volume24h: null,
+      },
+    ]);
+    jest.mocked(getPastPrices).mockResolvedValue([
+      { bucketTs: daysAgo(7), price: 80 },
+      { bucketTs: daysAgo(30), price: 125 },
+    ]);
+    jest.mocked(getGapReport).mockResolvedValue([]);
+    // The first points of the charts have other prices, which must not count.
+    jest
+      .mocked(getHourlyRange)
+      .mockResolvedValue([
+        { bucketTs: daysAgo(6.9), price: 90, marketCap: null, volume24h: null },
+      ]);
+    jest.mocked(getDailySeries).mockResolvedValue([
+      {
+        period: daysAgo(30),
+        open: 140,
+        high: 150,
+        low: 110,
+        close: 115,
+        avgVolume: null,
+        sampleCount: 5,
+        completeness: 0.2,
+      },
+    ]);
+
+    const chat = await getAnalysisSnapshot('BTC');
+    expect(chat?.change7dPct).toBeCloseTo(25);
+    expect(chat?.change30dPct).toBeCloseTo(-20);
+
+    const week = await getCoinDetail('BTC', '7d');
+    const month = await getCoinDetail('BTC', '30d');
+    const [card] = await getMarketOverview();
+    expect(week?.changePct).toBe(chat?.change7dPct);
+    expect(month?.changePct).toBe(chat?.change30dPct);
+    expect(card?.changePct).toBe(chat?.change30dPct);
   });
 });

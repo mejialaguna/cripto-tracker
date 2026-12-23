@@ -1,14 +1,20 @@
-import { getDailySeries, getLatestPrices } from '@/lib/prices/read';
+import { changeSince } from '@/lib/prices/change';
+import {
+  getDailySeries,
+  getLatestPrices,
+  getPastPrices,
+} from '@/lib/prices/read';
 
 const WINDOW_DAYS = 30;
-const DAY_MS = 24 * 60 * 60 * 1000;
+const DAY_HOURS = 24;
+const DAY_MS = DAY_HOURS * 60 * 60 * 1000;
 
 export type CoinOverview = {
   assetId: number;
   symbol: string;
   name: string;
   price: number;
-  /** Percent change across the window; null when there's no baseline candle. */
+  /** Percent change across the window; null when its first hour is missing. */
   changePct: number | null;
   /** Daily closes across the window, with the latest price appended. */
   spark: number[];
@@ -20,7 +26,7 @@ export type CoinOverview = {
 /**
  * Per-coin view model for the dashboard: current price joined to a 30-day daily
  * series (for the sparkline) and a window change. One `getLatestPrices` query
- * plus one derived daily series per coin, fetched in parallel.
+ * plus two small queries per coin, fetched in parallel.
  */
 export async function getMarketOverview(): Promise<CoinOverview[]> {
   const latest = await getLatestPrices();
@@ -29,19 +35,17 @@ export async function getMarketOverview(): Promise<CoinOverview[]> {
 
   const overview = await Promise.all(
     latest.map(async (coin): Promise<CoinOverview> => {
-      const candles = await getDailySeries(coin.assetId, from, to);
-      const baseline = candles[0];
-      const changePct =
-        baseline && baseline.open > 0
-          ? ((coin.price - baseline.open) / baseline.open) * 100
-          : null;
+      const [candles, pastPrices] = await Promise.all([
+        getDailySeries(coin.assetId, from, to),
+        getPastPrices(coin, [WINDOW_DAYS]),
+      ]);
 
       return {
         assetId: coin.assetId,
         symbol: coin.symbol,
         name: coin.name,
         price: coin.price,
-        changePct,
+        changePct: changeSince(coin, pastPrices, WINDOW_DAYS * DAY_HOURS),
         spark: [...candles.map((candle) => candle.close), coin.price],
         marketCap: coin.marketCap,
         volume24h: coin.volume24h,

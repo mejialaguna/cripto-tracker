@@ -58,7 +58,7 @@ export default function AskPage(): ReactNode {
             data it used. The AI does not give financial advice, so please
             don&apos;t make money decisions based on its answers.
             {hasNews &&
-              ' For a news search, the AI sends search words based on your question to Voyage AI, an outside service.'}
+              ' For a news search, the AI sends search words based on your question to an outside AI service.'}
           </aside>
           <ChatPanel hasNews={hasNews} />
         </>

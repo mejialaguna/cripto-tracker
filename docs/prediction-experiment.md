@@ -225,6 +225,11 @@ confidence interval, sustained across multiple walk-forward windows. Otherwise i
 stays `shadow` (or `retired`) and the scoreboard keeps showing the baseline as
 best.
 
+**The Claude predictor** (`src/lib/ai/predictor/`) is a second shadow model. It is
+scored live only, because a language model may already know older prices, so it can't
+pass a walk-forward backtest. Compare it only on hours that every model has, which
+`/predictions` does. A new model, effort or prompt is a new version with a new score.
+
 ## 8. Where it runs — the key open decision
 
 The one genuine architectural fork. The Next.js app is TypeScript on Vercel

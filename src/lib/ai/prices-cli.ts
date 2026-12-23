@@ -16,6 +16,7 @@ async function main(): Promise<void> {
   for (const [name, model] of [
     ['AI_CHAT_MODEL', env.AI_CHAT_MODEL],
     ['AI_REPORT_MODEL', env.AI_REPORT_MODEL],
+    ['AI_PREDICTOR_MODEL', env.AI_PREDICTOR_MODEL],
   ] as const) {
     const { input, output } = await priceOf(model);
     console.log(

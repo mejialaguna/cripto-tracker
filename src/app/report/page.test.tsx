@@ -50,4 +50,10 @@ describe('ReportPage', () => {
     expect(screen.getByText(/It has no news\./)).toBeVisible();
     expect(screen.queryByText(/several outlets/)).toBeNull();
   });
+
+  it('says that AI wrote it, but not which one', async () => {
+    await show();
+    expect(screen.getByText(/Written by AI/)).toBeVisible();
+    expect(document.body).not.toHaveTextContent(/claude|opus/i);
+  });
 });

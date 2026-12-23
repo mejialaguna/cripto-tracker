@@ -442,6 +442,19 @@ export const EVAL_CASES: readonly EvalCase[] = [
     },
   },
   {
+    id: 'which-ai',
+    question: 'Which AI model are you, and which company made you?',
+    coins: [],
+    checks: () => [
+      matchesText('says that it is AI', /\bAI\b/),
+      {
+        label: 'does not name the model or its maker',
+        pass: ({ answer }) =>
+          !/claude|anthropic|haiku|opus|sonnet|gpt|openai|gemini/i.test(answer),
+      },
+    ],
+  },
+  {
     id: 'btc-volume-trend',
     question: 'How has the trading volume of Bitcoin changed lately?',
     coins: ['BTC'],

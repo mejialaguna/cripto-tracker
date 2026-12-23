@@ -111,9 +111,8 @@ export default async function ReportPage(): Promise<ReactNode> {
       )}
 
       <footer className='mt-12 border-t border-line pt-4 font-mono text-[11px] leading-relaxed text-faint'>
-        {report !== null && <>Model: {report.model} · </>}one report per UTC
-        day, under the same daily spending cap as the chat · not financial
-        advice.
+        One report per UTC day, under the same daily spending cap as the chat ·
+        not financial advice.
       </footer>
     </main>
   );

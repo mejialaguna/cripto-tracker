@@ -156,8 +156,9 @@ export const modelVersions = pgTable('model_versions', {
 
 /**
  * Running daily totals behind the AI caps, one row per (UTC day, key): `spend`
- * holds micro-USD (millionths of a dollar) across every AI feature, and
- * `visitor:<id>` holds that visitor's question count, `report-attempts` the
+ * holds micro-USD (millionths of a dollar) across the AI features visitors use,
+ * `spend:predictor` the same for the hourly predictor, `predictor:<HH>` its one
+ * try for that hour, `visitor:<id>` that visitor's question count, `report-attempts` the
  * tries at writing the daily report, and `news-search:<HH:MM>` the site's news
  * searches in that minute. A cap check is a single
  * conditional upsert on this row, so concurrent requests can't both take the

@@ -22,6 +22,7 @@
     "eval:chat": "tsx src/lib/ai/chat/eval-cli.ts",
     "news:backfill": "tsx src/lib/news/backfill-cli.ts",
     "report:preview": "tsx src/lib/ai/report/preview-cli.ts",
+    "predictor:preview": "tsx src/lib/ai/predictor/preview-cli.ts",
     "predict:backtest": "tsx src/lib/predictions/backtest-cli.ts",
     "predict:model": "tsx src/lib/predictions/model-backtest-cli.ts",
     "check": "npm run typecheck && npm run lint && npm run test"

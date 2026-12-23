@@ -19,6 +19,7 @@ jest.mock('@/lib/log');
 jest.mock('@/env', () => ({
   env: {
     AI_DAILY_CAP_USD: 1,
+    AI_PREDICTOR_DAILY_CAP_USD: 0.5,
     AI_VISITOR_DAILY_QUESTIONS: 10,
     // Automocking loads the real module once, which builds the client.
     DATABASE_URL: 'postgres://user:pass@localhost/test',
@@ -61,6 +62,7 @@ describe('withDailyBudget', () => {
         expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
         1_500,
         1_000_000,
+        'app',
       );
       return Promise.resolve({ result: 'hi', usage });
     });
@@ -123,7 +125,35 @@ describe('withDailyBudget', () => {
 
     await expect(withDailyBudget(call, run)).rejects.toThrow('db down');
     expect(run).not.toHaveBeenCalled();
-    expect(mocked.releaseSpend).toHaveBeenCalledWith(expect.any(String), 1_500);
+    expect(mocked.releaseSpend).toHaveBeenCalledWith(
+      expect.any(String),
+      1_500,
+      'app',
+    );
+  });
+
+  it('keeps the predictor on its own cap from start to end', async () => {
+    const predictorCall: AiCall = { ...call, budget: 'predictor' };
+    await withDailyBudget(predictorCall, () =>
+      Promise.resolve({ result: 'hi', usage }),
+    );
+    expect(mocked.reserveSpend).toHaveBeenCalledWith(
+      expect.any(String),
+      1_500,
+      500_000,
+      'predictor',
+    );
+    expect(mocked.settleUsage).toHaveBeenCalledWith(
+      expect.objectContaining({ budget: 'predictor' }),
+    );
+
+    mocked.openUsage.mockRejectedValue(new Error('db down'));
+    await expect(withDailyBudget(predictorCall, jest.fn())).rejects.toThrow();
+    expect(mocked.releaseSpend).toHaveBeenCalledWith(
+      expect.any(String),
+      1_500,
+      'predictor',
+    );
   });
 });
 

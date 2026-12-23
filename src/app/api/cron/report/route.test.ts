@@ -7,6 +7,7 @@ import { env } from '@/env';
 import { countReportAttempt } from '@/lib/ai/ledger';
 import { hasReport, saveReport } from '@/lib/ai/report/store';
 import { writeReport } from '@/lib/ai/report/writer';
+import { updatePrices } from '@/lib/ai/update-prices';
 import { logError } from '@/lib/log';
 
 import { GET } from './route';
@@ -19,13 +20,15 @@ jest.mock('@/lib/ai/report/store', () => ({
   saveReport: jest.fn(),
 }));
 jest.mock('@/lib/ai/report/writer', () => ({
-  REPORT_MODEL: 'claude-opus-5-6',
   writeReport: jest.fn(),
 }));
+jest.mock('@/lib/ai/update-prices', () => ({ updatePrices: jest.fn() }));
 jest.mock('@/env', () => ({
   env: {
     ANTHROPIC_API_KEY: 'test-key',
     AI_DAILY_CAP_USD: 1,
+    // Not the default, so a test fails when the setting is ignored.
+    AI_REPORT_MODEL: 'claude-sonnet-5-6',
     CRON_SECRET: 'secret',
   },
 }));
@@ -68,7 +71,18 @@ afterEach(() => {
 });
 
 describe('GET /api/cron/report', () => {
-  it('answers first, then writes and saves the report', async () => {
+  it('answers first, then updates the prices, writes and saves the report', async () => {
+    const steps: string[] = [];
+    jest.mocked(updatePrices).mockImplementation(async () => {
+      await Promise.resolve();
+      steps.push('prices saved');
+      return [];
+    });
+    jest.mocked(writeReport).mockImplementation(() => {
+      steps.push('report written');
+      return Promise.resolve(report);
+    });
+
     await expect(call()).resolves.toEqual({
       status: 202,
       body: '{"day":"2026-12-23","status":"started"}',
@@ -77,11 +91,21 @@ describe('GET /api/cron/report', () => {
     expect(writeReport).not.toHaveBeenCalled();
 
     await runLater();
+    expect(steps).toEqual(['prices saved', 'report written']);
     expect(saveReport).toHaveBeenCalledWith({
       ...report,
       day: '2026-12-23',
-      model: 'claude-opus-5-6',
+      model: 'claude-sonnet-5-6',
     });
+  });
+
+  it('still writes the report when the prices cannot be updated', async () => {
+    jest.mocked(updatePrices).mockRejectedValue(new Error('list down'));
+
+    await call();
+    await runLater();
+    expect(saveReport).toHaveBeenCalledTimes(1);
+    expect(logError).toHaveBeenCalledTimes(1);
   });
 
   it('logs a failed report and saves nothing', async () => {

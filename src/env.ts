@@ -1,6 +1,9 @@
 import { z } from 'zod';
 
-import { CHAT_MODELS } from './lib/ai/pricing';
+/** A model without a known price is refused at the first call (`budget.ts`). */
+const claudeModel = z
+  .string()
+  .regex(/^claude-[a-z0-9-]+$/, 'Expected a model id such as claude-haiku-5-5');
 
 /**
  * Typed, validated environment variables.
@@ -30,7 +33,8 @@ const schema = z.object({
   AI_VISITOR_DAILY_QUESTIONS: z.coerce.number().int().nonnegative().default(10),
   // Without a key the chat is switched off and the rest of the app works.
   ANTHROPIC_API_KEY: z.string().min(1).optional(),
-  AI_CHAT_MODEL: z.enum(CHAT_MODELS).default('claude-haiku-5-5'),
+  AI_CHAT_MODEL: claudeModel.default('claude-haiku-5-5'),
+  AI_REPORT_MODEL: claudeModel.default('claude-opus-5-6'),
   // Turns stories and questions into embeddings. Without it there is no news.
   VOYAGE_API_KEY: z.string().min(1).optional(),
   // A key made in MongoDB Atlas needs https://ai.mongodb.com/v1/embeddings.

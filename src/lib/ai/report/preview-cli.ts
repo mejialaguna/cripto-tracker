@@ -10,7 +10,8 @@ const MICRO_USD_PER_USD = 1_000_000;
 /** Writes one real report and prints it with its cost. Saves no report. */
 async function main(): Promise<void> {
   const { isChatEnabled } = await import('@/lib/ai/chat/enabled');
-  const { REPORT_MODEL, writeReport } = await import('./writer');
+  const { env } = await import('@/env');
+  const { writeReport } = await import('./writer');
   const { db } = await import('@/lib/db/client');
   const { aiUsage } = await import('@/lib/db/schema');
   const { and, eq, gt, sql } = await import('drizzle-orm');
@@ -24,7 +25,7 @@ async function main(): Promise<void> {
     .select({ id: sql<number>`coalesce(max(${aiUsage.id}), 0)::int` })
     .from(aiUsage);
   console.log(
-    `Writing one report with ${REPORT_MODEL}. It costs real money, inside the daily cap.\n`,
+    `Writing one report with ${env.AI_REPORT_MODEL}. It costs real money, inside the daily cap.\n`,
   );
 
   const startedAt = Date.now();

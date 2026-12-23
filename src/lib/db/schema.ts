@@ -14,6 +14,8 @@ import {
 
 import { EMBEDDING_DIMENSIONS } from '../ai/embedding-size';
 
+import type { ModelPrice } from '../ai/pricing';
+
 /**
  * Reference table for the coins we track. `id` is an internal surrogate so
  * observations aren't permanently coupled to the provider's id; `coingeckoId`
@@ -190,6 +192,19 @@ export const aiUsage = pgTable('ai_usage', {
   inputTokens: integer('input_tokens'),
   outputTokens: integer('output_tokens'),
   createdAt: timestamp('created_at', { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+/**
+ * Claude prices from two public lists, saved once a day when both agree
+ * (`src/lib/ai/price-lists.ts`). The spending cap uses them before the prices in
+ * the code, so a new model needs only a setting.
+ */
+export const modelPrices = pgTable('model_prices', {
+  model: text('model').primaryKey(),
+  price: jsonb('price').$type<ModelPrice>().notNull(),
+  checkedAt: timestamp('checked_at', { withTimezone: true })
     .notNull()
     .defaultNow(),
 });

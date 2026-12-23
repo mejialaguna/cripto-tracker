@@ -7,7 +7,7 @@ import { withDailyBudget } from '@/lib/ai/budget';
 import { PROVIDER_OVERHEAD_TOKENS, usageOf } from '@/lib/ai/model-usage';
 import type { ChatSource } from '@/lib/ai/chat/contract';
 import { toModelJson } from '@/lib/ai/numbers';
-import type { ChatModel, TokenUsage } from '@/lib/ai/pricing';
+import type { TokenUsage } from '@/lib/ai/pricing';
 import { logError } from '@/lib/log';
 import { isNewsEnabled } from '@/lib/news/enabled';
 import { getTopStories } from '@/lib/news/top-stories';
@@ -26,8 +26,6 @@ import type { ReportFacts } from './facts';
  * check. A draft that fails the check is written once more, without the news; the
  * model never chooses what happens next.
  */
-
-export const REPORT_MODEL: ChatModel = 'claude-opus-5-6';
 
 export const MAX_DRAFTS = 2;
 
@@ -148,7 +146,7 @@ async function writeDraft(
   const reply = await withDailyBudget(
     {
       feature,
-      model: REPORT_MODEL,
+      model: env.AI_REPORT_MODEL,
       maxInputTokens: worstCase.inputTokens,
       maxOutputTokens: worstCase.outputTokens,
     },
@@ -171,7 +169,7 @@ async function writeDraft(
 
 function createReportModel(): ChatAnthropic {
   return new ChatAnthropic({
-    model: REPORT_MODEL,
+    model: env.AI_REPORT_MODEL,
     apiKey: env.ANTHROPIC_API_KEY,
     maxTokens: MAX_OUTPUT_TOKENS,
     thinking: { type: 'adaptive' },

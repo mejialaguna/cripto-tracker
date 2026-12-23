@@ -30,6 +30,8 @@ jest.mock('./facts', () => ({
 jest.mock('@/env', () => ({
   env: {
     AI_DAILY_CAP_USD: 2,
+    // Not the default, so a test fails when the setting is ignored.
+    AI_REPORT_MODEL: 'claude-sonnet-5-6',
     ANTHROPIC_API_KEY: 'test-key',
     // Automocking loads the real module once, which builds the client.
     DATABASE_URL: 'postgres://user:pass@localhost/test',
@@ -75,7 +77,7 @@ describe('writeReport', () => {
     expect(mocked.openUsage).toHaveBeenCalledWith(
       expect.objectContaining({
         feature: 'daily-report',
-        model: 'claude-opus-5-6',
+        model: 'claude-sonnet-5-6',
       }),
     );
     expect(mocked.settleUsage).toHaveBeenCalledWith(
@@ -237,7 +239,7 @@ describe('writeReport', () => {
       String(fetchMock.mock.calls[0]?.[1]?.body),
     );
     expect(body).toMatchObject({
-      model: 'claude-opus-5-6',
+      model: 'claude-sonnet-5-6',
       max_tokens: 8_000,
       thinking: { type: 'adaptive' },
       output_config: { effort: 'medium' },

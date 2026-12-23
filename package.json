@@ -18,6 +18,7 @@
     "db:migrate": "drizzle-kit migrate",
     "db:seed": "tsx src/lib/db/seed.ts",
     "db:backfill": "tsx src/lib/prices/backfill-cli.ts",
+    "prices:update": "tsx src/lib/ai/prices-cli.ts",
     "eval:chat": "tsx src/lib/ai/chat/eval-cli.ts",
     "news:backfill": "tsx src/lib/news/backfill-cli.ts",
     "report:preview": "tsx src/lib/ai/report/preview-cli.ts",

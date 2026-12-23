@@ -1,9 +1,9 @@
 import { and, eq, sql } from 'drizzle-orm';
 
 import { db } from '@/lib/db/client';
-import { aiDailyCounters, aiUsage } from '@/lib/db/schema';
+import { aiDailyCounters, aiUsage, modelPrices } from '@/lib/db/schema';
 
-import type { AiModel, TokenUsage } from './pricing';
+import type { ModelPrice, TokenUsage } from './pricing';
 
 /**
  * Database side of the AI caps. `budget.ts` owns the rules; this module only
@@ -78,7 +78,7 @@ export function countNewsSearch(
 export async function openUsage(entry: {
   day: string;
   feature: string;
-  model: AiModel;
+  model: string;
   reservedMicroUsd: number;
 }): Promise<number> {
   const [row] = await db
@@ -137,4 +137,27 @@ export async function settleUsage(entry: {
 
 export async function markUsageFailed(id: number): Promise<void> {
   await db.update(aiUsage).set({ status: 'failed' }).where(eq(aiUsage.id, id));
+}
+
+/** The last price both public lists agreed on; undefined when there is none. */
+export async function savedPrice(
+  model: string,
+): Promise<ModelPrice | undefined> {
+  const [row] = await db
+    .select({ price: modelPrices.price })
+    .from(modelPrices)
+    .where(eq(modelPrices.model, model));
+  return row?.price;
+}
+
+export async function savePrices(
+  prices: ReadonlyMap<string, ModelPrice>,
+): Promise<void> {
+  await db
+    .insert(modelPrices)
+    .values([...prices].map(([model, price]) => ({ model, price })))
+    .onConflictDoUpdate({
+      target: modelPrices.model,
+      set: { price: sql`excluded.price`, checkedAt: sql`now()` },
+    });
 }

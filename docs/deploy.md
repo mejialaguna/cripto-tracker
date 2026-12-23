@@ -90,8 +90,25 @@ Later calls answer 200 when the report is there and try again when it is not. Af
 two failed attempts the answer is 500, which triggers the scheduler's failure email.
 The reason is in the Vercel log.
 
-The report uses `claude-opus-5-6` and the same daily cap as the chat. To see a real
-report and its cost without saving it, run `npm run report:preview`.
+The report uses the same daily cap as the chat. To see a real report and its cost
+without saving it, run `npm run report:preview`.
+
+### Change a model
+
+`AI_CHAT_MODEL` sets the Claude model of the chat (`claude-haiku-5-5` by default) and
+`AI_REPORT_MODEL` that of the report (`claude-opus-5-6` by default).
+
+1. Set the new model in `.env.local` and run `npm run prices:update`. It must show a
+   price for the model. The cap needs it, so a model without a price is refused.
+2. Try it: `npm run eval:chat` for the chat, `npm run report:preview` for the report.
+   Both cost money. The app asks for adaptive thinking and an effort level, so a model
+   without these fails here.
+3. Set the same model in Vercel and redeploy.
+
+The report job updates the prices once a day, before it writes. They come from the
+public lists of LiteLLM and OpenRouter, and a price is saved only when both agree.
+Otherwise the last saved price stays, and the Vercel log says so. The tables come
+from `npm run db:migrate`, which must run before you deploy.
 
 ## 7. Turn on the news search
 

@@ -68,7 +68,7 @@ Set a monthly spend limit in the AI provider's own console. The daily cap in
 if that code has a bug.
 
 Then add `ANTHROPIC_API_KEY` in Vercel and redeploy. That turns on the chat at
-`/ask` and its link on the home page, and lets the daily report job run. Without
+`/ask` and its link in the menu, and lets the daily report job run. Without
 the key, all of them stay off and nothing calls an AI model.
 
 The key also starts the Claude predictor: the hourly price job makes one request

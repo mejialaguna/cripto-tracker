@@ -5,14 +5,12 @@ import { env } from '@/env';
 import { withDailyBudget } from './budget';
 import { EMBEDDING_DIMENSIONS } from './embedding-size';
 
-import type { AiModel } from './pricing';
-
 /**
  * Text to embeddings, through the shared daily budget. Stories and questions
  * must use the same model and size, or their distances mean nothing.
  */
 
-const EMBEDDING_MODEL: AiModel = 'voyage-4-lite';
+const EMBEDDING_MODEL = 'voyage-4-lite';
 
 /** A visitor waits for a query, and one question can take three of them. */
 const REQUEST_TIMEOUT_MS = { document: 15_000, query: 5_000 };

@@ -7,11 +7,12 @@ import {
   openUsage,
   releaseSpend,
   reserveSpend,
+  savedPrice,
   settleUsage,
 } from './ledger';
-import { costMicroUsd } from './pricing';
+import { BUILT_IN_PRICES, costMicroUsd } from './pricing';
 
-import type { AiModel, TokenUsage } from './pricing';
+import type { ModelPrice, TokenUsage } from './pricing';
 
 /**
  * The one gate every AI call goes through: chat, embeddings, scheduled reports,
@@ -23,7 +24,7 @@ const MICRO_USD_PER_USD = 1_000_000;
 export type AiCall = {
   /** What the call is for, e.g. `chat`. Recorded for the cost breakdown. */
   feature: string;
-  model: AiModel;
+  model: string;
   /** Upper bounds, not guesses: together they set the most this call can cost. */
   maxInputTokens: number;
   /** Must equal the `max_tokens` sent to the provider. */
@@ -36,6 +37,24 @@ export class DailyBudgetReachedError extends Error {
     super('Daily AI budget reached');
     this.name = 'DailyBudgetReachedError';
   }
+}
+
+/** Without a price there is no way to enforce the cap, so the call never runs. */
+export class UnpricedModelError extends Error {
+  constructor(model: string) {
+    super(
+      `No price is known for ${model}. Check the name, then run: npm run prices:update`,
+    );
+    this.name = 'UnpricedModelError';
+  }
+}
+
+export async function priceOf(model: string): Promise<ModelPrice> {
+  const price = (await savedPrice(model)) ?? BUILT_IN_PRICES[model];
+  if (price === undefined) {
+    throw new UnpricedModelError(model);
+  }
+  return price;
 }
 
 /** Caps reset at midnight UTC, matching the UTC price buckets. */
@@ -56,7 +75,9 @@ export async function withDailyBudget<T>(
   run: () => Promise<{ result: T; usage: TokenUsage }>,
 ): Promise<T> {
   const day = utcDay(new Date());
-  const reservedMicroUsd = costMicroUsd(call.model, {
+  // One price for both, so an update in between can't make them disagree.
+  const price = await priceOf(call.model);
+  const reservedMicroUsd = costMicroUsd(price, {
     inputTokens: call.maxInputTokens,
     outputTokens: call.maxOutputTokens,
   });
@@ -94,7 +115,7 @@ export async function withDailyBudget<T>(
       id,
       day,
       reservedMicroUsd,
-      actualMicroUsd: costMicroUsd(call.model, outcome.usage),
+      actualMicroUsd: costMicroUsd(price, outcome.usage),
       usage: outcome.usage,
     });
   } catch (error) {

@@ -6,6 +6,7 @@ import { logError } from '@/lib/log';
 import {
   DailyBudgetReachedError,
   takeVisitorQuestion,
+  UnpricedModelError,
   withDailyBudget,
 } from './budget';
 import * as ledger from './ledger';
@@ -72,6 +73,29 @@ describe('withDailyBudget', () => {
         actualMicroUsd: 300,
       }),
     );
+  });
+
+  it('uses a saved price before the one in the code', async () => {
+    mocked.savedPrice.mockResolvedValue({ input: 10, output: 50 });
+
+    await withDailyBudget(call, () => Promise.resolve({ result: 'hi', usage }));
+    expect(mocked.savedPrice).toHaveBeenCalledWith('claude-haiku-5-5');
+    expect(mocked.settleUsage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        reservedMicroUsd: 150_000,
+        actualMicroUsd: 30_000,
+      }),
+    );
+  });
+
+  it('never runs a model without a price', async () => {
+    const run = jest.fn();
+
+    await expect(
+      withDailyBudget({ ...call, model: 'claude-new-9' }, run),
+    ).rejects.toBeInstanceOf(UnpricedModelError);
+    expect(run).not.toHaveBeenCalled();
+    expect(mocked.reserveSpend).not.toHaveBeenCalled();
   });
 
   it('keeps the reservation and rethrows when the call fails', async () => {

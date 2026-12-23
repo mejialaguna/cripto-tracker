@@ -5,7 +5,8 @@ import { utcDay } from '@/lib/ai/budget';
 import { isChatEnabled } from '@/lib/ai/chat/enabled';
 import { countReportAttempt } from '@/lib/ai/ledger';
 import { hasReport, saveReport } from '@/lib/ai/report/store';
-import { REPORT_MODEL, writeReport } from '@/lib/ai/report/writer';
+import { writeReport } from '@/lib/ai/report/writer';
+import { updatePrices } from '@/lib/ai/update-prices';
 import { logError } from '@/lib/log';
 
 import { isAuthorized } from '../collect/auth';
@@ -21,15 +22,26 @@ const MAX_ATTEMPTS = 2;
 
 async function writeAndSave(now: Date): Promise<void> {
   try {
+    await updatePrices();
+  } catch (error) {
+    // The last saved prices still work, and the report matters more.
+    logError('updating the AI prices failed', error);
+  }
+
+  try {
     const report = await writeReport(now);
-    await saveReport({ ...report, day: utcDay(now), model: REPORT_MODEL });
+    await saveReport({
+      ...report,
+      day: utcDay(now),
+      model: env.AI_REPORT_MODEL,
+    });
   } catch (error) {
     logError('daily report failed', error);
   }
 }
 
 /**
- * Writes the day's report, once per UTC day. Writing can take longer than the
+ * Updates the AI prices and writes the day's report, once per UTC day. Writing can take longer than the
  * scheduler waits for a reply, so the work runs after a 202. The scheduler calls
  * a few times: a later call answers 200 when the report is there, tries again
  * when it is not, and answers 500 (which sends the scheduler's failure email)

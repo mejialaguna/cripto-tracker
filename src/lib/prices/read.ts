@@ -1,9 +1,10 @@
-import { and, asc, desc, eq, gte, lte, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, lte, sql } from 'drizzle-orm';
 
 import { db } from '@/lib/db/client';
 import { assets, priceObservations } from '@/lib/db/schema';
 
 const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
 const QUOTE = 'usd';
 
 export type LatestPrice = {
@@ -102,6 +103,37 @@ export async function getHourlyRange(
 }
 
 /**
+ * A coin's prices exactly this many days before its latest one, for
+ * `changeSince`. An hour that was not recorded is left out.
+ */
+export async function getPastPrices(
+  { assetId, bucketTs: latest }: Pick<LatestPrice, 'assetId' | 'bucketTs'>,
+  daysBack: readonly number[],
+): Promise<Pick<PricePoint, 'bucketTs' | 'price'>[]> {
+  const rows = await db
+    .select({
+      bucketTs: priceObservations.bucketTs,
+      price: priceObservations.price,
+    })
+    .from(priceObservations)
+    .where(
+      and(
+        eq(priceObservations.assetId, assetId),
+        eq(priceObservations.quoteCurrency, QUOTE),
+        inArray(
+          priceObservations.bucketTs,
+          daysBack.map((days) => new Date(latest.getTime() - days * DAY_MS)),
+        ),
+      ),
+    );
+
+  return rows.map(({ bucketTs, price }) => ({
+    bucketTs,
+    price: Number(price),
+  }));
+}
+
+/**
  * Derive OHLC candles from the hourly series by UTC calendar period. Daily/weekly
  * are aggregations, never stored (ADR-002); `completeness` is sample_count over the
  * period's expected hours, so partial/sparse candles are labelled sampled.
@@ -169,7 +201,11 @@ export function getWeeklySeries(
 }
 
 /** The hour buckets in `[from, to]` with no observation (pure — unit-tested). */
-export function findMissingHours(present: Date[], from: Date, to: Date): Date[] {
+export function findMissingHours(
+  present: Date[],
+  from: Date,
+  to: Date,
+): Date[] {
   const presentMs = new Set(present.map((date) => date.getTime()));
   const firstBucket = Math.ceil(from.getTime() / HOUR_MS) * HOUR_MS;
   const lastBucket = Math.floor(to.getTime() / HOUR_MS) * HOUR_MS;

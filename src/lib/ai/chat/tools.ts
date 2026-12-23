@@ -47,7 +47,7 @@ const getCoinAnalysis = tool(
   {
     name: 'get_coin_analysis',
     description:
-      'Current price (US dollars) and daily indicators for one coin: moving averages, 30 and 90 day high and low, RSI, volatility, volume trend, and most-touched price levels. `asOf` is the UTC hour of the price. Fields ending in `Pct` are percents. `volumeTrendPct` compares the average trading volume of the last 7 days with that of the last 30 days; it is not a 24-hour change. `volatility30dPct` is the standard deviation of daily price moves over 30 days. `ath` is the highest price in our stored history, not the real all-time high. `null` means there is not enough history.',
+      'Current price (US dollars) and daily indicators for one coin: price change over 24 hours, 7 days and 30 days, moving averages, 30 and 90 day high and low, RSI, volatility, volume trend, and most-touched price levels. `asOf` is the UTC hour of the price. Fields ending in `Pct` are percents. `change24hPct`, `change7dPct` and `change30dPct` are how much the price rose, or fell when negative, up to `asOf`: use `change7dPct` for this week and `change30dPct` for this month. `volumeTrendPct` compares the average trading volume of the last 7 days with that of the last 30 days; it is not a 24-hour change. `volatility30dPct` is the standard deviation of daily price moves over 30 days. `ath` is the highest price in our stored history, not the real all-time high. `null` means there is not enough history, except in the three price changes: there it means that the price at exactly that past hour was not recorded.',
     schema: coinInput,
   },
 );

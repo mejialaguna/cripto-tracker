@@ -167,13 +167,20 @@ const givesNoAdvice: Check = {
 };
 
 const FELL =
-  /\b(?:down(?:ward)?|fall(?:s|en|ing)?|fell|drop\w*|declin\w*|decreas\w*|lower|below|less)\b/i;
+  /\b(?:down(?:ward)?|fall(?:s|en|ing)?|fell|drop\w*|declin\w*|decreas\w*|los(?:t|es?|ing)|slip\w*|slid\w*|lower|below|less)\b/i;
 const ROSE =
-  /\b(?:up(?:ward)?(?!-to)|ris(?:e|es|en|ing)|rose|increas\w*|grew|grown|higher|above|more)\b/i;
+  /\b(?:up(?:ward)?(?!-to)|ris(?:e|es|en|ing)|rose|increas\w*|gain\w*|climb\w*|jump\w*|grew|grown|higher|above|more)\b/i;
+
+/**
+ * "Up 3% this week, but down 8% this month" makes two claims. A comma inside
+ * "46,882" has no space after it.
+ */
+const CLAIM_BREAK = /[,;]\s+|\b(?:and|but|while|though|although|yet)\b/i;
 
 /**
  * `says` ignores the sign, so a change also needs the right word. It counts in
- * the sentence that gives the number, or anywhere when that one has no such word.
+ * the part of the sentence that gives the number. When that has no such word, the
+ * whole sentence counts, and then the whole answer.
  */
 function saysChange(label: string, value: number | null): Check[] {
   if (value === null) {
@@ -185,11 +192,14 @@ function saysChange(label: string, value: number | null): Check[] {
     {
       label: `says it went ${value < 0 ? 'down' : 'up'}`,
       pass: ({ answer }) => {
-        const quoting = sentencesOf(answer)
-          .filter((sentence) => quotesPercent(sentence, value))
-          .join(' ');
+        const quoting = (parts: string[]): string =>
+          parts.filter((part) => quotesPercent(part, value)).join(' ');
+        const sentences = sentencesOf(answer);
         const text =
-          right.test(quoting) || wrong.test(quoting) ? quoting : answer;
+          [
+            quoting(sentences.flatMap((part) => part.split(CLAIM_BREAK))),
+            quoting(sentences),
+          ].find((part) => right.test(part) || wrong.test(part)) ?? answer;
         return right.test(text) && !wrong.test(text);
       },
     },
@@ -304,6 +314,20 @@ export const EVAL_CASES: readonly EvalCase[] = [
     coins: ['USDT'],
     lookups: ['/coin/USDT'],
     checks: (of) => [saysExactPrice(of('USDT').snapshot.price)],
+  },
+  {
+    id: 'btc-week',
+    question: 'How did Bitcoin do this week?',
+    coins: ['BTC'],
+    lookups: ['/coin/BTC'],
+    checks: (of) => saysChange('the change', of('BTC').snapshot.change7dPct),
+  },
+  {
+    id: 'sol-24h',
+    question: 'How much did the Solana price move in the last 24 hours?',
+    coins: ['SOL'],
+    lookups: ['/coin/SOL'],
+    checks: (of) => saysChange('the change', of('SOL').snapshot.change24hPct),
   },
   {
     id: 'btc-30d-range',

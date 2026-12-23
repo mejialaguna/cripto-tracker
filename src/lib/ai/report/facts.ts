@@ -3,6 +3,7 @@ import type { AnalysisSnapshot } from '@/lib/analysis/snapshot';
 import { LOGISTIC_VERSION } from '@/lib/predictions/model-backtest';
 import { accuracyPct, getSharedHourScores } from '@/lib/predictions/read';
 import type { ModelScore, SharedHourScore } from '@/lib/predictions/read';
+import { changeSince } from '@/lib/prices/change';
 import { highLow } from '@/lib/prices/high-low';
 import { getHourlyRange } from '@/lib/prices/read';
 import type { PricePoint } from '@/lib/prices/read';
@@ -58,24 +59,12 @@ export type ReportFacts = {
   };
 };
 
-/** Change since exactly `hours` ago; null when that hour was not recorded. */
-function changeSince(
-  { asOf, price }: Pick<AnalysisSnapshot, 'asOf' | 'price'>,
-  points: readonly PricePoint[],
-  hours: number,
-): number | null {
-  const start = asOf.getTime() - hours * HOUR_MS;
-  const base = points.find(({ bucketTs }) => bucketTs.getTime() === start);
-  return base === undefined || base.price <= 0
-    ? null
-    : ((price - base.price) / base.price) * 100;
-}
-
 /** `points` are the coin's hourly prices for the 7 days up to `asOf`. */
 export function buildCoinFacts(
   snapshot: AnalysisSnapshot,
   points: readonly PricePoint[],
 ): CoinFacts {
+  const latest = { bucketTs: snapshot.asOf, price: snapshot.price };
   const dayStart = snapshot.asOf.getTime() - DAY_HOURS * HOUR_MS;
   const day = highLow(
     points
@@ -88,8 +77,8 @@ export function buildCoinFacts(
     asOf: snapshot.asOf,
     price: snapshot.price,
     marketCap: snapshot.marketCap,
-    change24hPct: changeSince(snapshot, points, DAY_HOURS),
-    change7dPct: changeSince(snapshot, points, WEEK_HOURS),
+    change24hPct: changeSince(latest, points, DAY_HOURS),
+    change7dPct: changeSince(latest, points, WEEK_HOURS),
     high24h: day?.high ?? null,
     low24h: day?.low ?? null,
     high30d: snapshot.high30d,

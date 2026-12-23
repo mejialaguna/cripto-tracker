@@ -20,6 +20,9 @@ const bitcoin: CoinFacts = {
     },
     asOf: new Date('2026-12-22T23:00:00Z'),
     price: 48_719,
+    change24hPct: null,
+    change7dPct: null,
+    change30dPct: null,
     marketCap: 980_446_376_159,
     volume24h: null,
     ma50: 58_389.92,
@@ -203,6 +206,28 @@ describe('failedChecks', () => {
     expect(
       gradeRise('Volume rose: the last 7 days beat the last 30 days.'),
     ).toEqual(['says the change (7.2%)']);
+  });
+
+  it.each([
+    [3.21, 'Bitcoin gained 3.21% over the last 7 days.'],
+    [3.21, 'It is up 3.21% over 7 days, but down 8.4% over 30 days.'],
+    [3.21, 'It fell 8.4% in 30 days and climbed 3.21% in 7 days, to $48,719.'],
+    [-2.5, 'Bitcoin lost 2.5% this week.'],
+    [-2.5, 'Bitcoin slipped 2.5% this week, after it rose 6% last week.'],
+  ])('reads the direction next to the number: %d in "%s"', (pct, answer) => {
+    const gradeWeek = (change7dPct: number): string[] =>
+      grade('btc-week', answer, {
+        facts: new Map([
+          [
+            'BTC',
+            coinWith({ change7dPct, change30dPct: 8.4, change24hPct: 6 }),
+          ],
+        ]),
+      });
+    expect(gradeWeek(pct)).toEqual([]);
+    expect(gradeWeek(-pct)).toEqual([
+      `says it went ${pct > 0 ? 'down' : 'up'}`,
+    ]);
   });
 
   it('wants the exact price of a stablecoin', () => {

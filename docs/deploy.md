@@ -25,9 +25,10 @@ site will use the same one unless you create a second database in Neon.
 | `DATABASE_URL`               | yes      | Neon pooled connection string                 |
 | `CRON_SECRET`                | yes      | New random value from `openssl rand -hex 32`  |
 | `AI_DAILY_CAP_USD`           | no       | Max AI spend per UTC day; default 2, 0 is off |
+| `AI_PREDICTOR_DAILY_CAP_USD` | no       | The same for the hourly predictor; default 1  |
 | `AI_VISITOR_DAILY_QUESTIONS` | no       | AI questions per visitor per day; default 10  |
 
-No `NEXT_PUBLIC_` variable is needed. For the two AI limits, a blank value means 0;
+No `NEXT_PUBLIC_` variable is needed. For the three AI limits, a blank value means 0;
 leave the variable out to get the default.
 
 `COINGECKO_API_KEY` is needed only on the machine that runs the backfill.
@@ -68,9 +69,15 @@ Then add `ANTHROPIC_API_KEY` in Vercel and redeploy. That turns on the chat at
 `/ask` and its link on the home page, and lets the daily report job run. Without
 the key, all of them stay off and nothing calls an AI model.
 
+The key also starts the Claude predictor: the hourly price job makes one request
+for all coins after it has answered, and saves the guesses as a shadow model for
+`/predictions`. It cost about 1.5 cents an hour with Opus in a test. Its cap,
+`AI_PREDICTOR_DAILY_CAP_USD`, is separate from `AI_DAILY_CAP_USD`, so the most the
+site can spend in a day is the sum of both. `0` turns the predictor off.
+
 Each question is limited to 4 model requests and 4,096 output tokens per request.
 Each visitor gets `AI_VISITOR_DAILY_QUESTIONS` questions per UTC day. To turn the
-AI off again, set `AI_DAILY_CAP_USD=0` or remove the key, then redeploy.
+AI off again, set both caps to 0 or remove the key, then redeploy.
 
 ## 6. Start the daily report job
 
@@ -95,13 +102,15 @@ without saving it, run `npm run report:preview`.
 
 ### Change a model
 
-`AI_CHAT_MODEL` sets the Claude model of the chat (`claude-haiku-5-5` by default) and
-`AI_REPORT_MODEL` that of the report (`claude-opus-5-6` by default).
+`AI_CHAT_MODEL` sets the Claude model of the chat (`claude-haiku-5-5` by default),
+`AI_REPORT_MODEL` that of the report and `AI_PREDICTOR_MODEL` that of the predictor
+(both `claude-opus-5-6` by default). A new predictor model starts with a new score;
+the guesses of the old one stay on `/predictions`.
 
 1. Set the new model in `.env.local` and run `npm run prices:update`. It must show a
    price for the model. The cap needs it, so a model without a price is refused.
-2. Try it: `npm run eval:chat` for the chat, `npm run report:preview` for the report.
-   Both cost money. The app asks for adaptive thinking and an effort level, so a model
+2. Try it: `npm run eval:chat` for the chat, `npm run report:preview` for the report,
+   `npm run predictor:preview` for the predictor. They cost money. The app asks for adaptive thinking and an effort level, so a model
    without these fails here.
 3. Set the same model in Vercel and redeploy.
 

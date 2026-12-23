@@ -78,7 +78,7 @@ const getPredictionScoreboard = tool(
   {
     name: 'get_prediction_scoreboard',
     description:
-      'How often each prediction model has been right so far, per coin. `made` counts predictions, `scored` counts those whose hour has passed, and `accuracyPct` is `null` until one is scored. `logistic-v1` is the experimental model. The others are simple rules to beat: `baseline-flat` always guesses that the price barely moves, `baseline-persistence` guesses that the last hour’s direction repeats, and `baseline-majority` guesses the most common recent direction.',
+      'How often each prediction model has been right so far, per coin. `made` counts predictions, `scored` counts those whose hour has passed, and `accuracyPct` is `null` until one is scored. `logistic-v1` is the experimental model. A name that starts with `ai-model` is a second experiment, where an AI model guesses from the same prices plus news; it started later, so its accuracy covers other hours and can’t be compared directly. The others are simple rules to beat: `baseline-flat` always guesses that the price barely moves, `baseline-persistence` guesses that the last hour’s direction repeats, and `baseline-majority` guesses the most common recent direction.',
     schema: z.object({}),
   },
 );

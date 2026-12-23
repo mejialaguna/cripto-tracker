@@ -11,7 +11,13 @@ import type { ModelPrice, TokenUsage } from './pricing';
  * check and the increment have to be one statement.
  */
 
-const SPEND_KEY = 'spend';
+/** Separate daily totals: money spent from one never counts toward the other. */
+const SPEND_KEYS = {
+  app: 'spend',
+  predictor: 'spend:predictor',
+} as const;
+
+export type Budget = keyof typeof SPEND_KEYS;
 
 /**
  * Add `amount` to a daily counter only if the total stays within `cap`. Postgres
@@ -46,8 +52,9 @@ export function reserveSpend(
   day: string,
   microUsd: number,
   capMicroUsd: number,
+  budget: Budget,
 ): Promise<boolean> {
-  return addWithinCap(day, SPEND_KEY, microUsd, capMicroUsd);
+  return addWithinCap(day, SPEND_KEYS[budget], microUsd, capMicroUsd);
 }
 
 export function countVisitorQuestion(
@@ -64,6 +71,12 @@ export function countReportAttempt(
   maxAttempts: number,
 ): Promise<boolean> {
   return addWithinCap(day, 'report-attempts', 1, maxAttempts);
+}
+
+/** Take the one try at guessing this hour; false when it was taken before. */
+export function takePredictorHour(hour: Date): Promise<boolean> {
+  const [day = '', time = ''] = hour.toISOString().split('T');
+  return addWithinCap(day, `predictor:${time.slice(0, 2)}`, 1, 1);
 }
 
 /** Count one news search of the whole site in this minute; false when over. */
@@ -91,14 +104,17 @@ export async function openUsage(entry: {
   return row.id;
 }
 
-/** Builds, but does not run, a change to the day's spend total. */
+/** Builds, but does not run, a change to a budget's total for the day. */
 // eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- Drizzle's builder type is only practical to infer
-function changeSpend(day: string, microUsd: number) {
+function changeSpend(day: string, microUsd: number, budget: Budget) {
   return db
     .update(aiDailyCounters)
     .set({ amount: sql`${aiDailyCounters.amount} + ${microUsd}::bigint` })
     .where(
-      and(eq(aiDailyCounters.day, day), eq(aiDailyCounters.key, SPEND_KEY)),
+      and(
+        eq(aiDailyCounters.day, day),
+        eq(aiDailyCounters.key, SPEND_KEYS[budget]),
+      ),
     );
 }
 
@@ -106,8 +122,9 @@ function changeSpend(day: string, microUsd: number) {
 export async function releaseSpend(
   day: string,
   microUsd: number,
+  budget: Budget,
 ): Promise<void> {
-  await changeSpend(day, -microUsd);
+  await changeSpend(day, -microUsd, budget);
 }
 
 /**
@@ -117,12 +134,17 @@ export async function releaseSpend(
 export async function settleUsage(entry: {
   id: number;
   day: string;
+  budget: Budget;
   reservedMicroUsd: number;
   actualMicroUsd: number;
   usage: TokenUsage;
 }): Promise<void> {
   await db.batch([
-    changeSpend(entry.day, entry.actualMicroUsd - entry.reservedMicroUsd),
+    changeSpend(
+      entry.day,
+      entry.actualMicroUsd - entry.reservedMicroUsd,
+      entry.budget,
+    ),
     db
       .update(aiUsage)
       .set({

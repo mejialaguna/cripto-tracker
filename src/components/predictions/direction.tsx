@@ -11,9 +11,12 @@ export const DIRECTION_STYLE: Record<
   flat: { textClass: 'text-faint', arrow: '◆' },
 };
 
-/** Drop the `baseline-` prefix for display — the surrounding UI names them. */
+/** Drop the `baseline-` prefix for display, and write `ai-model-2` in words. */
 export function modelLabel(modelVersion: string): string {
-  return modelVersion.replace(/^baseline-/, '');
+  return modelVersion
+    .replace(/^baseline-/, '')
+    .replace(/^ai-model-?/, 'AI model ')
+    .trim();
 }
 
 export function DirectionBadge({

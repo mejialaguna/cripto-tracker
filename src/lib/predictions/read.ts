@@ -1,7 +1,9 @@
-import { and, desc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
+import { cache } from 'react';
+
+import { and, asc, desc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 
 import { db } from '@/lib/db/client';
-import { assets, predictions } from '@/lib/db/schema';
+import { assets, modelVersions, predictions } from '@/lib/db/schema';
 import { getHourlyRange } from '@/lib/prices/read';
 
 import {
@@ -23,12 +25,43 @@ import type { CoinForecast } from './forecast';
  * truthful state rather than a fake 0%.
  */
 
-const RECENT_PER_COIN = 9;
+/** Two hours of calls from the five models. */
+const RECENT_PER_COIN = 10;
+
+/** `model_versions.kind` of the AI predictors. */
+export const AI_MODEL_KIND = 'claude';
 
 const HOUR_MS = 60 * 60 * 1000;
 const QUOTE = 'usd';
 
+/**
+ * Visitors read that a guess is made by AI, never by which one. So everything in
+ * this file that leaves the server, page source and chat tools included, calls the
+ * AI predictors `ai-model`, `ai-model-2` and so on, in the order they started.
+ */
+export function publicNames(
+  aiVersions: readonly string[],
+): Map<string, string> {
+  return new Map(
+    aiVersions.map((version, index) => [
+      version,
+      index === 0 ? 'ai-model' : `ai-model-${index + 1}`,
+    ]),
+  );
+}
+
+/** Once per page load, however many reads of a page need it. */
+const getPublicNames = cache(async (): Promise<Map<string, string>> => {
+  const rows = await db
+    .select({ version: modelVersions.version })
+    .from(modelVersions)
+    .where(eq(modelVersions.kind, AI_MODEL_KIND))
+    .orderBy(asc(modelVersions.trainedAt), asc(modelVersions.version));
+  return publicNames(rows.map(({ version }) => version));
+});
+
 export type ModelScore = {
+  /** The public name; see `publicNames`. */
   modelVersion: string;
   made: number;
   scored: number;
@@ -59,37 +92,39 @@ export function accuracyPct(correct: number, scored: number): number | null {
 }
 
 export async function getScoreboard(): Promise<CoinScoreboard[]> {
-  const statRows = await db
-    .select({
-      assetId: predictions.assetId,
-      symbol: assets.symbol,
-      name: assets.name,
-      modelVersion: predictions.modelVersion,
-      made: sql<number>`count(*)::int`,
-      scored: sql<number>`count(${predictions.actualClass})::int`,
-      correct: sql<number>`count(*) filter (where ${predictions.correct})::int`,
-    })
-    .from(predictions)
-    .innerJoin(assets, eq(assets.id, predictions.assetId))
-    .groupBy(
-      predictions.assetId,
-      assets.symbol,
-      assets.name,
-      predictions.modelVersion,
-    );
-
-  const recentRows = await db
-    .select({
-      assetId: predictions.assetId,
-      modelVersion: predictions.modelVersion,
-      targetBucketTs: predictions.targetBucketTs,
-      predictedClass: predictions.predictedClass,
-      actualClass: predictions.actualClass,
-      correct: predictions.correct,
-    })
-    .from(predictions)
-    .orderBy(desc(predictions.targetBucketTs), predictions.modelVersion)
-    .limit(120);
+  const [names, statRows, recentRows] = await Promise.all([
+    getPublicNames(),
+    db
+      .select({
+        assetId: predictions.assetId,
+        symbol: assets.symbol,
+        name: assets.name,
+        modelVersion: predictions.modelVersion,
+        made: sql<number>`count(*)::int`,
+        scored: sql<number>`count(${predictions.actualClass})::int`,
+        correct: sql<number>`count(*) filter (where ${predictions.correct})::int`,
+      })
+      .from(predictions)
+      .innerJoin(assets, eq(assets.id, predictions.assetId))
+      .groupBy(
+        predictions.assetId,
+        assets.symbol,
+        assets.name,
+        predictions.modelVersion,
+      ),
+    db
+      .select({
+        assetId: predictions.assetId,
+        modelVersion: predictions.modelVersion,
+        targetBucketTs: predictions.targetBucketTs,
+        predictedClass: predictions.predictedClass,
+        actualClass: predictions.actualClass,
+        correct: predictions.correct,
+      })
+      .from(predictions)
+      .orderBy(desc(predictions.targetBucketTs), predictions.modelVersion)
+      .limit(120),
+  ]);
 
   const byCoin = new Map<number, CoinScoreboard>();
   for (const row of statRows) {
@@ -105,7 +140,7 @@ export async function getScoreboard(): Promise<CoinScoreboard[]> {
       byCoin.set(row.assetId, coin);
     }
     coin.models.push({
-      modelVersion: row.modelVersion,
+      modelVersion: names.get(row.modelVersion) ?? row.modelVersion,
       made: row.made,
       scored: row.scored,
       correct: row.correct,
@@ -120,7 +155,7 @@ export async function getScoreboard(): Promise<CoinScoreboard[]> {
       continue;
     }
     coin.recent.push({
-      modelVersion: row.modelVersion,
+      modelVersion: names.get(row.modelVersion) ?? row.modelVersion,
       targetBucketTs: row.targetBucketTs,
       predictedClass: row.predictedClass,
       actualClass: row.actualClass,
@@ -142,12 +177,19 @@ export type SharedHourScore = Pick<ModelScore, 'scored' | 'correct'> & {
 };
 
 /**
- * Scores per coin and model, counting only the hours for which the logistic and
- * every baseline have a scored prediction. The models started at different
- * times, so accuracy over all their hours is not a fair comparison.
+ * Scores per coin and model, counting only the hours for which the logistic,
+ * every baseline and the `extra` models have a scored prediction. The models
+ * started at different times, so accuracy over all their hours is not a fair
+ * comparison.
  */
-export async function getSharedHourScores(): Promise<SharedHourScore[]> {
-  const versions = [LOGISTIC_VERSION, ...Object.values(BASELINE_VERSIONS)];
+export async function getSharedHourScores(
+  extra: readonly string[] = [],
+): Promise<SharedHourScore[]> {
+  const versions = [
+    LOGISTIC_VERSION,
+    ...Object.values(BASELINE_VERSIONS),
+    ...extra,
+  ];
   const isScored = and(
     inArray(predictions.modelVersion, versions),
     eq(predictions.quoteCurrency, QUOTE),
@@ -165,25 +207,32 @@ export async function getSharedHourScores(): Promise<SharedHourScore[]> {
     .having(sql`count(*) = ${versions.length}`)
     .as('shared_hours');
 
-  return db
-    .select({
-      symbol: assets.symbol,
-      modelVersion: predictions.modelVersion,
-      scored: sql<number>`count(*)::int`,
-      correct: sql<number>`count(*) filter (where ${predictions.correct})::int`,
-    })
-    .from(predictions)
-    .innerJoin(assets, eq(assets.id, predictions.assetId))
-    .innerJoin(
-      sharedHours,
-      and(
-        eq(sharedHours.assetId, predictions.assetId),
-        eq(sharedHours.targetBucketTs, predictions.targetBucketTs),
-      ),
-    )
-    .where(isScored)
-    .groupBy(assets.symbol, predictions.modelVersion)
-    .orderBy(assets.symbol, predictions.modelVersion);
+  const [names, scores] = await Promise.all([
+    getPublicNames(),
+    db
+      .select({
+        symbol: assets.symbol,
+        modelVersion: predictions.modelVersion,
+        scored: sql<number>`count(*)::int`,
+        correct: sql<number>`count(*) filter (where ${predictions.correct})::int`,
+      })
+      .from(predictions)
+      .innerJoin(assets, eq(assets.id, predictions.assetId))
+      .innerJoin(
+        sharedHours,
+        and(
+          eq(sharedHours.assetId, predictions.assetId),
+          eq(sharedHours.targetBucketTs, predictions.targetBucketTs),
+        ),
+      )
+      .where(isScored)
+      .groupBy(assets.symbol, predictions.modelVersion)
+      .orderBy(assets.symbol, predictions.modelVersion),
+  ]);
+  return scores.map((score) => ({
+    ...score,
+    modelVersion: names.get(score.modelVersion) ?? score.modelVersion,
+  }));
 }
 
 /**

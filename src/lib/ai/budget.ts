@@ -12,14 +12,22 @@ import {
 } from './ledger';
 import { BUILT_IN_PRICES, costMicroUsd } from './pricing';
 
+import type { Budget } from './ledger';
 import type { ModelPrice, TokenUsage } from './pricing';
 
 /**
- * The one gate every AI call goes through: chat, embeddings, scheduled reports,
- * and shadow models. All of them draw on the same daily dollar cap.
+ * The one gate every AI call goes through. Everything visitors use draws on one
+ * daily dollar cap. The hourly predictor has its own, so that neither can use up
+ * the other's money.
  */
 
 const MICRO_USD_PER_USD = 1_000_000;
+
+function capUsd(budget: Budget): number {
+  return budget === 'predictor'
+    ? env.AI_PREDICTOR_DAILY_CAP_USD
+    : env.AI_DAILY_CAP_USD;
+}
 
 export type AiCall = {
   /** What the call is for, e.g. `chat`. Recorded for the cost breakdown. */
@@ -29,6 +37,8 @@ export type AiCall = {
   maxInputTokens: number;
   /** Must equal the `max_tokens` sent to the provider. */
   maxOutputTokens: number;
+  /** Whose cap the call counts toward; `app` unless given. */
+  budget?: Budget;
 };
 
 /** Thrown before any money is spent; callers show a "done for today" state. */
@@ -75,15 +85,16 @@ export async function withDailyBudget<T>(
   run: () => Promise<{ result: T; usage: TokenUsage }>,
 ): Promise<T> {
   const day = utcDay(new Date());
+  const budget = call.budget ?? 'app';
   // One price for both, so an update in between can't make them disagree.
   const price = await priceOf(call.model);
   const reservedMicroUsd = costMicroUsd(price, {
     inputTokens: call.maxInputTokens,
     outputTokens: call.maxOutputTokens,
   });
-  const capMicroUsd = Math.floor(env.AI_DAILY_CAP_USD * MICRO_USD_PER_USD);
+  const capMicroUsd = Math.floor(capUsd(budget) * MICRO_USD_PER_USD);
 
-  if (!(await reserveSpend(day, reservedMicroUsd, capMicroUsd))) {
+  if (!(await reserveSpend(day, reservedMicroUsd, capMicroUsd, budget))) {
     throw new DailyBudgetReachedError();
   }
 
@@ -97,7 +108,7 @@ export async function withDailyBudget<T>(
     });
   } catch (error) {
     // Nothing was sent to the provider, so the money goes back.
-    await releaseSpend(day, reservedMicroUsd).catch(() => undefined);
+    await releaseSpend(day, reservedMicroUsd, budget).catch(() => undefined);
     throw error;
   }
 
@@ -114,6 +125,7 @@ export async function withDailyBudget<T>(
     await settleUsage({
       id,
       day,
+      budget,
       reservedMicroUsd,
       actualMicroUsd: costMicroUsd(price, outcome.usage),
       usage: outcome.usage,

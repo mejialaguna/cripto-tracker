@@ -145,6 +145,7 @@ const eslintConfig = defineConfig([
   {
     files: [
       'src/lib/ai/chat/eval-cli.ts',
+      'src/lib/ai/predictor/preview-cli.ts',
       'src/lib/ai/prices-cli.ts',
       'src/lib/ai/report/preview-cli.ts',
       'src/lib/db/seed.ts',

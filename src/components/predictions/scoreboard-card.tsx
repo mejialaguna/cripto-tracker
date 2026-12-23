@@ -1,20 +1,24 @@
 import type { ReactNode } from 'react';
 
 import { formatUpdated } from '@/lib/format';
-import type { CoinScoreboard } from '@/lib/predictions/read';
+import type { CoinScoreboard, SharedHourScore } from '@/lib/predictions/read';
 
 import { DirectionBadge, modelLabel } from './direction';
 
 type ScoreboardCardProps = {
   coin: CoinScoreboard;
+  /** This coin's scores over the hours that every model has; may be empty. */
+  shared: readonly SharedHourScore[];
   /** Grid position — drives the staggered entrance. */
   index: number;
 };
 
 export function ScoreboardCard({
   coin,
+  shared,
   index,
 }: ScoreboardCardProps): ReactNode {
+  const sharedHours = shared[0]?.scored ?? 0;
   const anyScored = coin.models.some((model) => model.scored > 0);
 
   return (
@@ -64,11 +68,42 @@ export function ScoreboardCard({
         ))}
       </div>
 
+      {anyScored && (
+        <p className='font-mono text-[11px] leading-relaxed text-faint'>
+          Each percent covers all hours of that model. They started at different
+          times, so compare them over the same hours
+          {sharedHours > 0 ? ' below' : ', once every model has some'}.
+        </p>
+      )}
+
       {!anyScored && (
         <p className='rounded-lg border border-dashed border-line bg-surface-2/50 p-3 font-mono text-xs leading-relaxed text-muted'>
           No calls scored yet. Each prediction is graded one hour later, when
-          its target hour arrives — accuracy fills in after the next collections.
+          its target hour arrives — accuracy fills in after the next
+          collections.
         </p>
+      )}
+
+      {sharedHours > 0 && (
+        <div className='border-t border-line pt-3'>
+          <p className='mb-2 text-[10px] uppercase tracking-widest text-faint'>
+            Fair comparison · same {sharedHours}{' '}
+            {sharedHours === 1 ? 'hour' : 'hours'}
+          </p>
+          <ul className='flex flex-col gap-1.5 font-mono text-xs'>
+            {shared.map(({ modelVersion, correct, scored }) => (
+              <li
+                key={modelVersion}
+                className='flex items-center justify-between gap-3'
+              >
+                <span className='text-muted'>{modelLabel(modelVersion)}</span>
+                <span className='tabular-nums text-ink'>
+                  {correct}/{scored} right
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
 
       {coin.recent.length > 0 && (

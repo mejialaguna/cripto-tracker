@@ -44,9 +44,11 @@ export async function updatePrices(): Promise<string[]> {
       different.join(', '),
     );
   }
-  const missing = [env.AI_CHAT_MODEL, env.AI_REPORT_MODEL].filter(
-    (model) => !agreed.has(model) && !different.includes(model),
-  );
+  const missing = [
+    env.AI_CHAT_MODEL,
+    env.AI_REPORT_MODEL,
+    env.AI_PREDICTOR_MODEL,
+  ].filter((model) => !agreed.has(model) && !different.includes(model));
   if (missing.length > 0) {
     logError(
       'an AI price list has no usable price for a model in use, so its last price stays',

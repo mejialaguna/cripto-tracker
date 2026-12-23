@@ -26,7 +26,8 @@ const schema = z.object({
   CRON_SECRET: z.string().min(1),
   // Optional: only the backfill job needs it; the hourly collector is keyless.
   COINGECKO_API_KEY: z.string().min(1).optional(),
-  // Hard ceiling on all AI spend per UTC day, in US dollars. 0 turns AI off, and
+  // Ceiling on AI spend per UTC day, in US dollars, for everything except the
+  // hourly predictor, which has its own below. 0 turns AI off, and
   // so does a blank value: a half-filled setting must not allow spending.
   AI_DAILY_CAP_USD: z.coerce.number().finite().nonnegative().default(2),
   // AI questions one visitor may ask per UTC day.
@@ -35,6 +36,14 @@ const schema = z.object({
   ANTHROPIC_API_KEY: z.string().min(1).optional(),
   AI_CHAT_MODEL: claudeModel.default('claude-haiku-5-5'),
   AI_REPORT_MODEL: claudeModel.default('claude-opus-5-6'),
+  // The hourly price guesses. A new model starts with a new score.
+  AI_PREDICTOR_MODEL: claudeModel.default('claude-opus-5-6'),
+  // Their own ceiling per UTC day, apart from AI_DAILY_CAP_USD. 0 or blank is off.
+  AI_PREDICTOR_DAILY_CAP_USD: z.coerce
+    .number()
+    .finite()
+    .nonnegative()
+    .default(1),
   // Turns stories and questions into embeddings. Without it there is no news.
   VOYAGE_API_KEY: z.string().min(1).optional(),
   // A key made in MongoDB Atlas needs https://ai.mongodb.com/v1/embeddings.

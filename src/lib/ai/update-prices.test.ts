@@ -12,7 +12,9 @@ jest.mock('@/lib/log');
 jest.mock('@/env', () => ({
   env: {
     AI_CHAT_MODEL: 'claude-sonnet-5-6',
+    // All different, so a test fails when one of them is not checked.
     AI_REPORT_MODEL: 'claude-opus-5-6',
+    AI_PREDICTOR_MODEL: 'claude-haiku-5-5',
   },
 }));
 
@@ -27,6 +29,11 @@ const litellm = (input: number): object => ({
     input_cost_per_token: 2e-6,
     output_cost_per_token: 1e-5,
   },
+  'claude-haiku-5-5': {
+    litellm_provider: 'anthropic',
+    input_cost_per_token: 1e-7,
+    output_cost_per_token: 5e-7,
+  },
 });
 const openRouter = {
   data: [
@@ -37,6 +44,10 @@ const openRouter = {
     {
       id: 'anthropic/claude-sonnet-5.6',
       pricing: { prompt: '0.000002', completion: '0.00001' },
+    },
+    {
+      id: 'anthropic/claude-haiku-5.5',
+      pricing: { prompt: '0.0000001', completion: '0.0000005' },
     },
   ],
 };
@@ -69,11 +80,13 @@ describe('updatePrices', () => {
     await expect(updatePrices()).resolves.toEqual([
       'claude-opus-5-6',
       'claude-sonnet-5-6',
+      'claude-haiku-5-5',
     ]);
     expect(savePrices).toHaveBeenCalledWith(
       new Map([
         ['claude-opus-5-6', { input: 4, output: 20 }],
         ['claude-sonnet-5-6', { input: 2, output: 10 }],
+        ['claude-haiku-5-5', { input: 0.1, output: 0.5 }],
       ]),
     );
     expect(logError).not.toHaveBeenCalled();
@@ -82,9 +95,15 @@ describe('updatePrices', () => {
   it('keeps the old price of a model the lists disagree on, and logs it', async () => {
     answer(litellm(1e-6), openRouter);
 
-    await expect(updatePrices()).resolves.toEqual(['claude-sonnet-5-6']);
+    await expect(updatePrices()).resolves.toEqual([
+      'claude-sonnet-5-6',
+      'claude-haiku-5-5',
+    ]);
     expect(savePrices).toHaveBeenCalledWith(
-      new Map([['claude-sonnet-5-6', { input: 2, output: 10 }]]),
+      new Map([
+        ['claude-sonnet-5-6', { input: 2, output: 10 }],
+        ['claude-haiku-5-5', { input: 0.1, output: 0.5 }],
+      ]),
     );
     expect(logError).toHaveBeenCalledTimes(1);
     expect(logError).toHaveBeenCalledWith(
@@ -93,18 +112,30 @@ describe('updatePrices', () => {
     );
   });
 
-  it('logs a model in use that a list does not have', async () => {
-    const { 'claude-sonnet-5-6': sonnet } = litellm(4e-6) as Record<
-      string,
-      unknown
-    >;
-    answer({ 'claude-sonnet-5-6': sonnet, 'claude-old-1': sonnet }, openRouter);
+  it('logs every model in use that a list does not have', async () => {
+    const price = {
+      litellm_provider: 'anthropic',
+      input_cost_per_token: 2e-6,
+      output_cost_per_token: 1e-5,
+    };
+    answer(
+      { 'claude-other-1': price },
+      {
+        data: [
+          ...openRouter.data,
+          {
+            id: 'anthropic/claude-other-1',
+            pricing: { prompt: '0.000002', completion: '0.00001' },
+          },
+        ],
+      },
+    );
 
-    await expect(updatePrices()).resolves.toEqual(['claude-sonnet-5-6']);
+    await expect(updatePrices()).resolves.toEqual(['claude-other-1']);
     expect(logError).toHaveBeenCalledTimes(1);
     expect(logError).toHaveBeenCalledWith(
       expect.stringContaining('no usable price'),
-      'claude-opus-5-6',
+      'claude-sonnet-5-6, claude-opus-5-6, claude-haiku-5-5',
     );
   });
 

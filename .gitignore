@@ -41,6 +41,7 @@ yarn-error.log*
 # claude code — kept local, not tracked for this project
 .claude/
 CLAUDE.md
+AGENTS.md
 
 # ripgrep search-tuning — local, not tracked
 .rgignore

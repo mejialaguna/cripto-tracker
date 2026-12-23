@@ -76,7 +76,8 @@ npm run dev
 Open http://localhost:3000. A new database is empty, so fill it first:
 
 1. `npm run db:backfill` adds 90 days of prices. It needs a free `COINGECKO_API_KEY`. You
-   can skip it, but then the graphs start with one hour.
+   can skip it, but then the graphs start with one hour, and the coin pages have no guess
+   until there is enough history.
 2. Call the jobs. Online, a scheduler does this; on your computer nothing does. With the
    server running, replace `<job>` with a name from the table:
 
@@ -87,7 +88,7 @@ Open http://localhost:3000. A new database is empty, so fill it first:
 | Job       | Fills                                                                        | Needs                                                          |
 | --------- | ---------------------------------------------------------------------------- | -------------------------------------------------------------- |
 | `collect` | The price of this hour, and the guesses on `/predictions` and the coin pages | Nothing. With `ANTHROPIC_API_KEY` it also pays for an AI guess |
-| `report`  | `/report`                                                                    | `ANTHROPIC_API_KEY`; costs a few cents                         |
+| `report`  | `/report`, a short time after the call                                       | `ANTHROPIC_API_KEY`; costs a few cents                         |
 | `news`    | The news search, with the last 3 hours; `npm run news:backfill` adds 7 days  | `VOYAGE_API_KEY`                                               |
 
 The other keys are optional, and each turns something on:

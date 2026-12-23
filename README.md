@@ -16,18 +16,19 @@ To put the app online, follow [docs/deploy.md](docs/deploy.md).
 
 ## Scripts
 
-| Command                | What it does                             |
-| ---------------------- | ---------------------------------------- |
-| `npm run dev`          | Dev server (Turbopack)                   |
-| `npm run build`        | Production build (validates env)         |
-| `npm start`            | Serve the production build               |
-| `npm run lint`         | ESLint                                   |
-| `npm run lint:fix`     | ESLint with autofix                      |
-| `npm run format`       | Prettier write                           |
-| `npm run typecheck`    | `tsc --noEmit`                           |
-| `npm test`             | Jest (run once)                        |
-| `npm run test:watch`   | Jest watch                             |
-| `npm run check`        | typecheck + lint + test (pre-push gate)  |
+| Command              | What it does                                                                                                                         |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `npm run dev`        | Dev server (Turbopack)                                                                                                               |
+| `npm run build`      | Production build (validates env)                                                                                                     |
+| `npm start`          | Serve the production build                                                                                                           |
+| `npm run lint`       | ESLint                                                                                                                               |
+| `npm run lint:fix`   | ESLint with autofix                                                                                                                  |
+| `npm run format`     | Prettier write                                                                                                                       |
+| `npm run typecheck`  | `tsc --noEmit`                                                                                                                       |
+| `npm test`           | Jest (run once)                                                                                                                      |
+| `npm run test:watch` | Jest watch                                                                                                                           |
+| `npm run check`      | typecheck + lint + test (pre-push gate)                                                                                              |
+| `npm run eval:chat`  | 22 graded questions to the real chat AI. About 1 cent on Haiku, from the daily cap visitors share; uses the database in `.env.local` |
 
 ## Conventions
 

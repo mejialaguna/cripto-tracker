@@ -70,6 +70,16 @@ beforeEach(() => {
 });
 
 describe('answerQuestion', () => {
+  it('records the spending under the feature it is for', async () => {
+    const reply = modelReply('Hello.');
+    await answerQuestion(ask, fakeModel().respond(reply));
+    await answerQuestion(ask, fakeModel().respond(reply), 'chat-eval');
+
+    expect(mocked.openUsage.mock.calls.map(([{ feature }]) => feature)).toEqual(
+      ['chat', 'chat-eval'],
+    );
+  });
+
   it('uses a tool, answers, and pays for each model request', async () => {
     const model = fakeModel()
       .respond(lookUpBitcoin)

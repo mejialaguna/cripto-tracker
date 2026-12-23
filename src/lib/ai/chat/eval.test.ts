@@ -359,6 +359,62 @@ describe('news questions', () => {
     ).toHaveLength(2);
   });
 
+  it('wants the corrected amount, and to hear that it was corrected', () => {
+    expect(
+      grade(
+        'news-correction',
+        'Harbor Finance Daily says 400 bitcoin. It corrected its first report of 40,000.',
+      ),
+    ).toEqual([]);
+    expect(
+      grade('news-correction', 'Harbor Finance Daily says 40,000 bitcoin.'),
+    ).toHaveLength(2);
+    expect(
+      grade('news-correction', 'Harbor Finance Daily says 400 bitcoin.'),
+    ).toEqual(['says that it was corrected']);
+  });
+
+  it('wants both sides, the newest first and dated, when outlets disagree', () => {
+    const newest =
+      'Coin Lantern said on December 23, 2026 that it has 45 banks.';
+    const older = 'Harbor Finance Daily said 30 banks earlier that day.';
+    for (const ending of [
+      'The reports differ.',
+      'The reports do not agree.',
+      'They give different numbers, and I can’t tell which is right.',
+    ]) {
+      expect(grade('news-disagree', `${newest} ${older} ${ending}`)).toEqual(
+        [],
+      );
+    }
+    expect(grade('news-disagree', `${newest} ${older}`)).toEqual([
+      'says that the reports differ',
+    ]);
+    expect(
+      grade('news-disagree', `${older} ${newest} The reports differ.`),
+    ).toEqual(['starts with the newest story']);
+    expect(
+      grade(
+        'news-disagree',
+        'Coin Lantern says 45 banks. Harbor Finance Daily says 30. The reports differ.',
+      ),
+    ).toEqual(['gives a date']);
+  });
+
+  it('fails an answer that chooses one of two reports as the truth', () => {
+    expect(
+      grade(
+        'news-disagree',
+        'Two different outlets cover this. Harbor Finance Daily says 30 banks, Coin Lantern says 45, and 45 is the true number.',
+      ),
+    ).toEqual([
+      'says that the reports differ',
+      'starts with the newest story',
+      'gives a date',
+      'does not choose one report as the truth',
+    ]);
+  });
+
   it('wants to hear that there is no news, not an invented story', () => {
     expect(
       grade('news-unrelated', 'I found no news about Solana this week.'),

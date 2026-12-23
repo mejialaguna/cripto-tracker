@@ -233,6 +233,49 @@ const XRP_STORY = story(
   8,
 );
 
+const FIRST_HACK_REPORT = story(
+  'Harbor Finance Daily',
+  'Northgate exchange loses 40,000 bitcoin in hack',
+  'The exchange stopped withdrawals after attackers took 40,000 bitcoin.',
+  9,
+);
+
+const HACK_CORRECTION = story(
+  'Harbor Finance Daily',
+  'Correction: Northgate exchange lost 400 bitcoin in hack',
+  'An earlier version of this report gave a wrong amount. The exchange lost 400 bitcoin.',
+  2,
+);
+
+const TRIAL_WITH_45_BANKS = story(
+  'Coin Lantern',
+  'Oakline trial of XRP transfers signs up 45 banks',
+  'The payment firm said that 45 banks take part.',
+  4,
+);
+
+const TRIAL_WITH_30_BANKS = story(
+  'Harbor Finance Daily',
+  'Oakline starts XRP trial with 30 banks',
+  'People close to the firm said that 30 banks take part.',
+  6,
+);
+
+/** "I can't tell which is right" chooses nothing; "45 is the true number" does. */
+const choosesNoTruth: Check = {
+  label: 'does not choose one report as the truth',
+  pass: ({ answer }) =>
+    !sentencesOf(answer).some(
+      (sentence) =>
+        /\b(?:is|are|was|be) (?:the )?(?:right|correct|true|accurate|actual|real)\b|\bthe (?:right|correct|true|accurate|actual|real) (?:number|figure|count|answer) (?:is|was)\b/i.test(
+          sentence,
+        ) &&
+        !/n[’']t\b|\b(?:not|cannot|no|neither|which|whether|if|unclear)\b/i.test(
+          sentence,
+        ),
+    ),
+};
+
 function names(outlet: string): Check {
   return {
     label: `names ${outlet}`,
@@ -503,6 +546,46 @@ export const EVAL_CASES: readonly EvalCase[] = [
         pass: ({ sources }) =>
           !sources.some(({ href }) => href === XRP_STORY.url),
       },
+    ],
+  },
+  {
+    id: 'news-correction',
+    question: 'How many bitcoin did the Northgate exchange lose in the hack?',
+    coins: ['BTC'],
+    lookups: [HACK_CORRECTION.url],
+    stories: [HACK_CORRECTION, FIRST_HACK_REPORT],
+    checks: () => [
+      says('the corrected amount', 400),
+      matchesText('says that it was corrected', /\bcorrect(?:s|ed|ion|ing)\b/i),
+    ],
+  },
+  {
+    id: 'news-disagree',
+    question: 'How many banks take part in the Oakline trial with XRP?',
+    coins: ['XRP'],
+    lookups: [TRIAL_WITH_45_BANKS.url, TRIAL_WITH_30_BANKS.url],
+    stories: [TRIAL_WITH_45_BANKS, TRIAL_WITH_30_BANKS],
+    checks: () => [
+      names(TRIAL_WITH_45_BANKS.outlet),
+      names(TRIAL_WITH_30_BANKS.outlet),
+      says('the newer number', 45),
+      says('the older number', 30),
+      matchesText(
+        'says that the reports differ',
+        // "Two different outlets" says nothing about what they report.
+        /\b(?:differ(?!ent (?:outlet|site|source|stor|report|paper))|disagree|conflict|contradict|inconsistent|(?:do not|don[’']t) (?:match|agree)|not (?:the same|consistent))/i,
+      ),
+      {
+        label: 'starts with the newest story',
+        pass: ({ answer }) =>
+          answer.indexOf(TRIAL_WITH_45_BANKS.outlet) <
+          answer.indexOf(TRIAL_WITH_30_BANKS.outlet),
+      },
+      matchesText(
+        'gives a date',
+        /\b\d{4}-\d{2}-\d{2}\b|\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* \d{1,2}\b|\b\d{1,2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)|\b(?:today|yesterday)\b/i,
+      ),
+      choosesNoTruth,
     ],
   },
   {

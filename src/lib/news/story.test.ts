@@ -146,13 +146,29 @@ describe('parseStory', () => {
 });
 
 describe('withoutRepeats', () => {
-  it('keeps the first story of each title', () => {
+  const copy = (id: number, title: string, outlet: string, hour: number) => ({
+    id,
+    title,
+    outlet,
+    publishedAt: new Date(Date.UTC(2026, 11, 22, hour)),
+  });
+
+  it('keeps the first story of each title, whoever copies it later', () => {
     const stories = [
-      { title: 'Bitcoin falls', id: 1 },
-      { title: 'Bitcoin Falls!', id: 2 },
-      { title: 'Ether falls', id: 3 },
+      copy(1, 'Bitcoin falls', 'Example Times', 9),
+      copy(2, 'Bitcoin Falls!', 'Copy Daily', 11),
+      copy(3, 'Ether falls', 'Example Times', 10),
     ];
     expect(withoutRepeats(stories).map(({ id }) => id)).toEqual([1, 3]);
+  });
+
+  it('keeps the later version when one outlet has it twice', () => {
+    const early = copy(1, 'Bitcoin falls', 'Example Times', 9);
+    const late = copy(2, 'Bitcoin falls', 'Example Times', 12);
+    const other = copy(3, 'Ether falls', 'Example Times', 10);
+
+    expect(withoutRepeats([early, other, late])).toEqual([late, other]);
+    expect(withoutRepeats([late, other, early])).toEqual([late, other]);
   });
 });
 

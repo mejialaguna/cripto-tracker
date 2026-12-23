@@ -15,7 +15,12 @@ export default function DashboardLoading(): ReactNode {
         <Skeleton className='mt-3 h-12 w-64 sm:w-80' />
       </div>
 
-      <div className='mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3'>
+      {/* As high as the status and the hint, which wrap on small screens. */}
+      <div className='mt-8 h-13 sm:h-9 lg:h-4'>
+        <Skeleton className='h-4 w-56' />
+      </div>
+
+      <div className='mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3'>
         {CARD_KEYS.map((key) => (
           <div
             key={key}
@@ -28,8 +33,8 @@ export default function DashboardLoading(): ReactNode {
                 <Skeleton className='mt-2 h-3 w-20' />
               </div>
             </div>
-            <Skeleton className='h-8 w-32' />
-            <Skeleton className='h-9 w-full' />
+            <Skeleton className='mb-5 h-8 w-32' />
+            <Skeleton className='h-20 w-full' />
             <Skeleton className='h-8 w-full' />
           </div>
         ))}

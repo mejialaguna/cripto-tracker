@@ -160,7 +160,8 @@ export const modelVersions = pgTable('model_versions', {
  * `spend:predictor` the same for the hourly predictor, `predictor:<HH>` its one
  * try for that hour, `visitor:<id>` that visitor's question count, `report-attempts` the
  * tries at writing the daily report, and `news-search:<HH:MM>` the site's news
- * searches in that minute. A cap check is a single
+ * searches in that minute. One row is not about AI: `live-prices` counts the day's
+ * requests to CoinGecko for the home page. A cap check is a single
  * conditional upsert on this row, so concurrent requests can't both take the
  * last of the budget (`src/lib/ai/ledger.ts`).
  */

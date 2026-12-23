@@ -7,6 +7,7 @@ import {
   historyFromCandles,
   parseRange,
 } from '@/lib/prices/detail';
+import { changeSince } from '@/lib/prices/change';
 import { getMarketOverview } from '@/lib/prices/overview';
 import {
   getDailySeries,
@@ -84,16 +85,16 @@ describe('the change over a window', () => {
       },
     ]);
     jest.mocked(getPastPrices).mockResolvedValue([
+      { bucketTs: daysAgo(1), price: 25 },
       { bucketTs: daysAgo(7), price: 80 },
       { bucketTs: daysAgo(30), price: 125 },
     ]);
     jest.mocked(getGapReport).mockResolvedValue([]);
     // The first points of the charts have other prices, which must not count.
-    jest
-      .mocked(getHourlyRange)
-      .mockResolvedValue([
-        { bucketTs: daysAgo(6.9), price: 90, marketCap: null, volume24h: null },
-      ]);
+    jest.mocked(getHourlyRange).mockResolvedValue([
+      { bucketTs: daysAgo(6.9), price: 90, marketCap: null, volume24h: null },
+      { bucketTs: daysAgo(1), price: 25, marketCap: null, volume24h: null },
+    ]);
     jest.mocked(getDailySeries).mockResolvedValue([
       {
         period: daysAgo(30),
@@ -108,14 +109,24 @@ describe('the change over a window', () => {
     ]);
 
     const chat = await getAnalysisSnapshot('BTC');
+    expect(chat?.change24hPct).toBeCloseTo(300);
     expect(chat?.change7dPct).toBeCloseTo(25);
     expect(chat?.change30dPct).toBeCloseTo(-20);
 
     const week = await getCoinDetail('BTC', '7d');
     const month = await getCoinDetail('BTC', '30d');
-    const [card] = await getMarketOverview();
     expect(week?.changePct).toBe(chat?.change7dPct);
     expect(month?.changePct).toBe(chat?.change30dPct);
-    expect(card?.changePct).toBe(chat?.change30dPct);
+
+    const [card] = await getMarketOverview();
+    expect(getHourlyRange).toHaveBeenLastCalledWith(1, daysAgo(1), bucketTs);
+    expect(
+      card &&
+        changeSince(
+          { bucketTs: card.updatedAt, price: card.price },
+          card.history,
+          24,
+        ),
+    ).toBe(chat?.change24hPct);
   });
 });

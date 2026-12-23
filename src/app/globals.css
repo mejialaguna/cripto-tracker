@@ -30,8 +30,16 @@ body::before {
   z-index: 0;
   pointer-events: none;
   background:
-    radial-gradient(120% 80% at 50% -12%, rgba(234, 166, 60, 0.1), transparent 58%),
-    radial-gradient(70% 46% at 100% 0%, rgba(87, 201, 138, 0.05), transparent 55%);
+    radial-gradient(
+      120% 80% at 50% -12%,
+      rgba(234, 166, 60, 0.1),
+      transparent 58%
+    ),
+    radial-gradient(
+      70% 46% at 100% 0%,
+      rgba(87, 201, 138, 0.05),
+      transparent 55%
+    );
 }
 
 body::after {
@@ -75,9 +83,48 @@ body::after {
   animation: pulse-dot 2.4s ease-in-out infinite;
 }
 
+@keyframes live-ring {
+  from {
+    opacity: 0.6;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(3.5);
+  }
+}
+
+@keyframes flash {
+  from {
+    background-color: var(--flash);
+  }
+}
+
+.live-ring {
+  animation: live-ring 2s ease-out infinite;
+}
+
+.flash-up,
+.flash-down {
+  animation: flash 1.4s ease-out;
+}
+
+.flash-up {
+  --flash: color-mix(in srgb, var(--color-up) 35%, transparent);
+}
+
+.flash-down {
+  --flash: color-mix(in srgb, var(--color-down) 35%, transparent);
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .live-ring {
+    display: none;
+  }
   .rise,
-  .pulse-dot {
+  .pulse-dot,
+  .flash-up,
+  .flash-down {
     animation: none;
   }
   .rise {

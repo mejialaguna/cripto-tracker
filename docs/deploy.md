@@ -31,7 +31,9 @@ site will use the same one unless you create a second database in Neon.
 No `NEXT_PUBLIC_` variable is needed. For the three AI limits, a blank value means 0;
 leave the variable out to get the default.
 
-`COINGECKO_API_KEY` is needed only on the machine that runs the backfill.
+`COINGECKO_API_KEY` (free) turns on the live prices of the home page; without it the
+page shows the saved hourly prices. The site makes at most 300 requests a day with it,
+and the free plan has 10,000 a month. The machine that runs the backfill needs it too.
 
 4. Deploy, then open the site and check that the coin cards load.
 

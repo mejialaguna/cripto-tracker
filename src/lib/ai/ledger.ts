@@ -88,6 +88,14 @@ export function countNewsSearch(
   return addWithinCap(day, `news-search:${time.slice(0, 5)}`, 1, maxPerMinute);
 }
 
+/** Count one request for live prices; false when the day's are used up. */
+export function countLivePriceRequest(
+  day: string,
+  maxRequests: number,
+): Promise<boolean> {
+  return addWithinCap(day, 'live-prices', 1, maxRequests);
+}
+
 export async function openUsage(entry: {
   day: string;
   feature: string;

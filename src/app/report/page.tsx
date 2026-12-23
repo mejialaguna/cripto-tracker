@@ -1,7 +1,5 @@
 import type { ReactNode } from 'react';
 
-import Link from 'next/link';
-
 import { getLatestReport } from '@/lib/ai/report/store';
 import { formatLongDate, formatUpdated } from '@/lib/format';
 import { isNewsEnabled } from '@/lib/news/enabled';
@@ -25,22 +23,12 @@ export default async function ReportPage(): Promise<ReactNode> {
     isNewsEnabled() || (report !== null && report.sources.length > 0);
 
   return (
-    <main className='relative z-10 mx-auto min-h-screen max-w-3xl px-5 py-12 sm:px-8 sm:py-16'>
-      <Link
-        href='/'
-        className='font-mono text-xs uppercase tracking-widest text-muted transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-signal'
-      >
-        ← Market
-      </Link>
-
-      <header className='rise mt-6 border-b border-line pb-5'>
-        <p className='font-mono text-xs uppercase tracking-[0.3em] text-signal'>
-          Written by AI
-        </p>
-        <h1 className='mt-2 font-display text-4xl leading-none text-ink sm:text-5xl'>
-          Daily <span className='italic text-muted'>Report</span>
+    <main>
+      <header className='rise max-w-3xl'>
+        <h1 className='font-display text-3xl font-medium text-ink'>
+          Daily report
         </h1>
-        <p className='mt-3 max-w-2xl font-mono text-xs leading-relaxed text-muted'>
+        <p className='mt-3 text-muted'>
           Once a day an AI describes this site&apos;s own prices and prediction
           scores.{' '}
           {hasNews
@@ -52,23 +40,24 @@ export default async function ReportPage(): Promise<ReactNode> {
       </header>
 
       {report !== null ? (
-        <article className='rise mt-8'>
-          <p className='font-mono text-[11px] uppercase tracking-widest text-faint'>
+        <article className='rise mt-6 max-w-3xl rounded-xl border border-line bg-surface p-5 sm:p-8'>
+          <p className='text-sm text-muted'>
+            Written by AI ·{' '}
             <time dateTime={report.day}>
               {formatLongDate(new Date(report.day))}
             </time>{' '}
             · Prices as of {formatUpdated(report.dataAsOf)}
           </p>
-          <h2 className='mt-3 font-display text-2xl leading-tight text-ink sm:text-3xl'>
+          <h2 className='mt-2 font-display text-2xl leading-tight font-medium text-ink sm:text-3xl'>
             {report.headline}
           </h2>
-          <div className='mt-5 space-y-4 text-sm leading-relaxed text-ink'>
+          <div className='mt-5 space-y-4 text-[1.0625rem] leading-relaxed text-ink'>
             {report.paragraphs.map((paragraph) => (
               <p key={paragraph}>{paragraph}</p>
             ))}
           </div>
           {report.sources.length > 0 && (
-            <div className='mt-6 border-t border-line pt-4 font-mono text-[11px] leading-relaxed text-faint'>
+            <div className='mt-6 border-t border-line pt-4 text-sm text-muted'>
               <p>
                 News stories, found with{' '}
                 <a
@@ -92,9 +81,9 @@ export default async function ReportPage(): Promise<ReactNode> {
           )}
           <aside
             aria-label='About this report'
-            className='mt-8 rounded-lg border border-signal/40 bg-surface p-4 font-mono text-xs leading-relaxed text-muted'
+            className='mt-8 rounded-lg border border-line bg-surface-2 p-4 text-sm text-muted'
           >
-            <strong className='font-semibold text-signal'>
+            <strong className='font-semibold text-ink'>
               AI can make mistakes.
             </strong>{' '}
             Check important facts yourself. This report is not financial advice,
@@ -102,15 +91,17 @@ export default async function ReportPage(): Promise<ReactNode> {
           </aside>
         </article>
       ) : (
-        <div className='rise mt-8 rounded-xl border border-dashed border-line bg-surface/50 p-10 text-center'>
-          <p className='font-display text-xl text-ink'>No report yet</p>
-          <p className='mt-2 font-mono text-sm text-muted'>
+        <div className='rise mt-6 rounded-xl border border-dashed border-line bg-surface p-10 text-center'>
+          <p className='font-display text-2xl font-medium text-ink'>
+            No report yet
+          </p>
+          <p className='mt-2 text-muted'>
             The first one appears here after the daily job has run.
           </p>
         </div>
       )}
 
-      <footer className='mt-12 border-t border-line pt-4 font-mono text-[11px] leading-relaxed text-faint'>
+      <footer className='mt-10 border-t border-line pt-4 text-sm text-muted'>
         One report per UTC day, under the same daily spending cap as the chat ·
         not financial advice.
       </footer>

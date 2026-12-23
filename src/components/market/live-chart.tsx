@@ -10,7 +10,7 @@ type LiveChartProps = {
   ticks: readonly Tick[];
   /** Stroke/fill colour (a CSS colour or var), so the card owns trend semantics. */
   color: string;
-  /** Unique suffix for the gradient id — SVG defs ids are document-global. */
+  /** The coin's ticker, to tell the charts apart in tests. */
   id: string;
   isLive: boolean;
   /** The point the visitor looks at; null when none. */
@@ -56,7 +56,6 @@ export function LiveChart({
   const cursor = selected === null ? undefined : positions[selected];
   const dot = cursor ?? end;
   const line = `M${positions.map(({ x, y }) => `${x.toFixed(2)},${y.toFixed(2)}`).join(' L')}`;
-  const gradientId = `live-${id}`;
 
   return (
     <div
@@ -76,18 +75,16 @@ export function LiveChart({
           className='absolute inset-0 size-full'
           aria-hidden
         >
-          <defs>
-            <linearGradient id={gradientId} x1='0' y1='0' x2='0' y2='1'>
-              <stop offset='0%' stopColor={color} stopOpacity='0.22' />
-              <stop offset='100%' stopColor={color} stopOpacity='0' />
-            </linearGradient>
-          </defs>
-          <path d={`${line} L100,100 L0,100 Z`} fill={`url(#${gradientId})`} />
+          <path
+            d={`${line} L100,100 L0,100 Z`}
+            fill={color}
+            fillOpacity='0.1'
+          />
           <path
             d={line}
             fill='none'
             stroke={color}
-            strokeWidth='1.75'
+            strokeWidth='2'
             strokeLinejoin='round'
             strokeLinecap='round'
             vectorEffect='non-scaling-stroke'
@@ -104,7 +101,7 @@ export function LiveChart({
       {dot !== undefined && (
         <span
           aria-hidden
-          className='absolute size-2 -translate-x-1/2 -translate-y-1/2 rounded-full'
+          className='absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full'
           style={{ left: `${dot.x}%`, top: `${dot.y}%`, background: color }}
         >
           {isLive && cursor === undefined && (

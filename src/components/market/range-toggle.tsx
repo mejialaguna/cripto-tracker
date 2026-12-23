@@ -15,7 +15,7 @@ export function RangeToggle({ symbol, active }: RangeToggleProps): ReactNode {
   const slug = symbol.toLowerCase();
 
   return (
-    <div className='inline-flex gap-1 rounded-lg border border-line bg-surface p-1 font-mono text-xs'>
+    <div className='inline-flex gap-1 rounded-xl bg-surface-2 p-1'>
       {COIN_RANGES.map((range) => {
         const isActive = range === active;
         return (
@@ -23,13 +23,13 @@ export function RangeToggle({ symbol, active }: RangeToggleProps): ReactNode {
             key={range}
             href={`/coin/${slug}?range=${range}`}
             aria-current={isActive ? 'page' : undefined}
-            className={`rounded-md px-3 py-1 uppercase tracking-wide transition-colors focus-visible:outline-2 focus-visible:outline-signal ${
+            className={`rounded-lg px-2 py-2.5 whitespace-nowrap sm:px-4 leading-6 transition-colors focus-visible:outline-2 focus-visible:outline-signal ${
               isActive
-                ? 'bg-surface-2 text-ink'
+                ? 'bg-surface font-semibold text-ink'
                 : 'text-muted hover:text-ink'
             }`}
           >
-            {range}
+            {range.replace('d', ' days')}
           </Link>
         );
       })}

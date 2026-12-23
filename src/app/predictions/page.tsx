@@ -1,7 +1,5 @@
 import type { ReactNode } from 'react';
 
-import Link from 'next/link';
-
 import { ScoreboardCard } from '@/components/predictions/scoreboard-card';
 import {
   isPredictorEnabled,
@@ -26,33 +24,25 @@ export default async function PredictionsPage(): Promise<ReactNode> {
   ]);
 
   return (
-    <main className='relative z-10 mx-auto min-h-screen max-w-6xl px-5 py-12 sm:px-8 sm:py-16'>
-      <Link
-        href='/'
-        className='font-mono text-xs uppercase tracking-widest text-muted transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-signal'
-      >
-        ← Market
-      </Link>
-
-      <header className='rise mt-6 border-b border-line pb-5'>
-        <p className='font-mono text-xs uppercase tracking-[0.3em] text-signal'>
-          Measured Experiment
-        </p>
-        <h1 className='mt-2 font-display text-4xl leading-none text-ink sm:text-5xl'>
-          Prediction <span className='italic text-muted'>Scoreboard</span>
+    <main>
+      <header className='rise max-w-3xl'>
+        <h1 className='font-display text-3xl font-medium text-ink'>
+          How often the guesses are right
         </h1>
-        <p className='mt-3 max-w-2xl font-mono text-xs leading-relaxed text-muted'>
-          Hour-ahead direction, scored out-of-sample.{' '}
+        <p className='mt-3 text-muted'>
+          Each model guesses the next hour&apos;s direction, and is scored when
+          that hour has passed.{' '}
           {hasAiModel
             ? 'A logistic model and an AI model run'
             : 'A logistic model runs'}{' '}
           in shadow beside the naive baselines. A model is promoted{' '}
-          <span className='text-ink'>only</span> if it beats them per coin.
+          <span className='font-semibold text-ink'>only</span> if it beats them
+          per coin.
         </p>
       </header>
 
       {scoreboard.length > 0 ? (
-        <section className='mt-8 grid grid-cols-1 gap-4 lg:grid-cols-2'>
+        <section className='mt-6 grid grid-cols-1 gap-4 lg:grid-cols-2'>
           {scoreboard.map((coin, index) => (
             <ScoreboardCard
               key={coin.assetId}
@@ -65,16 +55,18 @@ export default async function PredictionsPage(): Promise<ReactNode> {
           ))}
         </section>
       ) : (
-        <div className='rise mt-8 rounded-xl border border-dashed border-line bg-surface/50 p-10 text-center'>
-          <p className='font-display text-xl text-ink'>No predictions yet</p>
-          <p className='mt-2 font-mono text-sm text-muted'>
+        <div className='rise mt-6 rounded-xl border border-dashed border-line bg-surface p-10 text-center'>
+          <p className='font-display text-2xl font-medium text-ink'>
+            No predictions yet
+          </p>
+          <p className='mt-2 text-muted'>
             The loop logs a prediction each hour when the collector runs. Once
             it has, every coin&apos;s baselines appear here.
           </p>
         </div>
       )}
 
-      <footer className='mt-12 border-t border-line pt-4 font-mono text-[11px] leading-relaxed text-faint'>
+      <footer className='mt-10 border-t border-line pt-4 text-sm text-muted'>
         Baselines: flat · persistence · majority. USDT (stablecoin) is excluded.
         Prediction is a measured experiment, not a promise — not financial
         advice.

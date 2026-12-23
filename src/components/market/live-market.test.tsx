@@ -155,6 +155,25 @@ describe('LiveMarket', () => {
     hidden.mockRestore();
   });
 
+  it('says now only on the coins that have a live price', async () => {
+    answer(120, '2026-12-23T19:29:50Z');
+    render(
+      <LiveMarket
+        coins={[
+          bitcoin,
+          { ...bitcoin, assetId: 2, symbol: 'ETH', name: 'Ethereum' },
+        ]}
+      />,
+    );
+    await pass(3_000);
+    expect(screen.getByRole('link', { name: /Bitcoin/ })).toHaveTextContent(
+      'Now',
+    );
+    const ethereum = screen.getByRole('link', { name: /Ethereum/ });
+    expect(ethereum).toHaveTextContent('Dec 23, 19:00 UTC');
+    expect(ethereum).not.toHaveTextContent('Now');
+  });
+
   it('stops saying live when no new price comes', async () => {
     answer(120, '2026-12-23T19:29:50Z');
     render(<LiveMarket coins={[bitcoin]} />);

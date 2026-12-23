@@ -14,6 +14,7 @@ import {
 import { changeSince } from '@/lib/prices/change';
 import type { CoinOverview } from '@/lib/prices/overview';
 
+import { CoinMark } from './coin-mark';
 import { LiveChart } from './live-chart';
 import { trendStyle } from './trend';
 import { useGlide } from './use-glide';
@@ -155,32 +156,29 @@ export function CoinCard({
       onClick={click}
       onKeyDown={lookWithKeys}
       onBlur={() => look(null)}
-      className='rise flex flex-col gap-4 rounded-xl border border-line bg-surface p-5 transition duration-200 hover:border-signal/40 focus-visible:outline-2 focus-visible:outline-signal'
+      className='rise flex flex-col gap-3.5 rounded-xl border border-line bg-surface p-5 transition duration-200 hover:border-signal focus-visible:outline-2 focus-visible:outline-signal'
       style={{ animationDelay: `${index * 70}ms` }}
     >
-      <div className='flex items-start justify-between gap-3'>
-        <div className='flex items-center gap-3'>
-          <span className='flex size-9 items-center justify-center rounded-md border border-line bg-surface-2 font-display text-lg text-ink'>
-            {coin.symbol.slice(0, 1)}
-          </span>
-          <div>
-            <p className='font-mono text-sm font-medium tracking-wide text-ink'>
-              {coin.symbol}
+      <div className='flex items-center justify-between gap-3'>
+        <div className='flex min-w-0 items-center gap-3'>
+          <CoinMark symbol={coin.symbol} />
+          <div className='leading-snug'>
+            <p className='text-[1.0625rem] font-semibold text-ink'>
+              {coin.name}
             </p>
-            <p className='font-display text-sm text-muted'>{coin.name}</p>
+            <p className='text-sm text-muted'>{coin.symbol}</p>
           </div>
         </div>
-        <span
-          className={`inline-flex items-center gap-1 rounded-full border border-line bg-surface-2 px-2 py-0.5 font-mono text-xs tabular-nums ${textClass}`}
+        <p
+          className={`font-semibold whitespace-nowrap tabular-nums ${textClass}`}
         >
-          <span aria-hidden='true'>{arrow}</span>
-          {formatPercent(changePct)}
-          <span className='text-faint'>24h</span>
-        </span>
+          <span aria-hidden='true'>{arrow} </span>
+          <span>{formatPercent(changePct)}</span>
+        </p>
       </div>
 
       <div>
-        <p className='font-mono text-3xl font-medium tabular-nums text-ink'>
+        <p className='text-[2rem] leading-tight font-medium tabular-nums text-ink'>
           <span
             key={latest.ts}
             className={`-mx-1 rounded px-1 ${flashOf(known.at(-2)?.price, live.at(-1)?.price)}`}
@@ -188,17 +186,18 @@ export function CoinCard({
             {formatPrice((looked ?? end).price)}
           </span>
         </p>
-        {/* Always there, so the card does not jump when a visitor looks back. */}
-        <p
-          aria-live='polite'
-          className='mt-1 h-4 font-mono text-[11px] text-faint'
-        >
-          {looked !== undefined && (
-            <>
-              <span className='sr-only'>{formatPrice(looked.price)}, </span>
-              {formatUpdated(new Date(looked.ts))}
-            </>
-          )}
+        {/* Always one line, so the card does not jump when a visitor looks back. */}
+        <p className='h-5 text-sm text-muted'>
+          {looked === undefined &&
+            (isLive ? 'Now' : formatUpdated(new Date(latest.ts)))}
+          <span aria-live='polite'>
+            {looked !== undefined && (
+              <>
+                <span className='sr-only'>{formatPrice(looked.price)}, </span>
+                {formatUpdated(new Date(looked.ts))}
+              </>
+            )}
+          </span>
         </p>
       </div>
 
@@ -211,23 +210,19 @@ export function CoinCard({
         onSelect={look}
       />
 
-      <div className='grid grid-cols-2 gap-3 border-t border-line pt-3'>
-        <div>
-          <p className='text-[10px] uppercase tracking-widest text-faint'>
-            Mkt Cap
-          </p>
-          <p className='font-mono text-sm tabular-nums text-muted'>
+      <div className='flex flex-wrap justify-between gap-x-3 gap-y-1 border-t border-line pt-3.5 text-sm text-muted'>
+        <p>
+          Market cap{' '}
+          <span className='font-medium tabular-nums text-ink'>
             {formatCompactUsd(coin.marketCap)}
-          </p>
-        </div>
-        <div className='text-right'>
-          <p className='text-[10px] uppercase tracking-widest text-faint'>
-            Vol 24h
-          </p>
-          <p className='font-mono text-sm tabular-nums text-muted'>
+          </span>
+        </p>
+        <p>
+          Volume{' '}
+          <span className='font-medium tabular-nums text-ink'>
             {formatCompactUsd(coin.volume24h)}
-          </p>
-        </div>
+          </span>
+        </p>
       </div>
     </Link>
   );

@@ -35,15 +35,18 @@ const SCALES: Record<string, number> = {
   k: 1e3,
   thousand: 1e3,
   m: 1e6,
+  mn: 1e6,
   million: 1e6,
   b: 1e9,
+  bn: 1e9,
   billion: 1e9,
   t: 1e12,
+  tn: 1e12,
   trillion: 1e12,
 };
 
 const AMOUNT =
-  /(\$\s?)?(\d+(?:,\d{3})*(?:\.\d+)?)(?:\s?(thousand|million|billion|trillion|[kmbt])\b)?(\s?(?:%|percent(?:age points?)?\b|(?:US )?dollars\b|USD\b))?/gi;
+  /(\$\s?)?(\d+(?:,\d{3})*(?:\.\d+)?)(?:[\s-]?(thousand|million|billion|trillion|[mbt]n|[kmbt])\b)?(\s?(?:%|percent(?:age points?)?\b|(?:US )?dollars\b|USD\b)|-(?:dollar|percent(?:age-point)?)\b)?/gi;
 
 /** Every number in a text, unsigned: "down 5%" and "-5%" say the same thing. */
 export function amountsIn(text: string): Amount[] {

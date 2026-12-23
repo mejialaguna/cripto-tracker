@@ -34,6 +34,7 @@ const report = {
   headline: 'Flat day',
   paragraphs: ['One.', 'Two.'],
   dataAsOf: new Date('2026-12-23T00:00:00Z'),
+  sources: [],
 };
 
 async function call(

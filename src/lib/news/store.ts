@@ -6,13 +6,17 @@ import {
   gte,
   isNull,
   lt,
+  lte,
   sql,
 } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 
 import { db } from '@/lib/db/client';
 import { newsStories } from '@/lib/db/schema';
 
 import type { NewsStory } from './story';
+import type { StoryWithNeighbours } from './top-stories';
+import type { SQL } from 'drizzle-orm';
 
 /** Database side of the news. */
 
@@ -34,6 +38,13 @@ const MAX_DISTANCE = 0.7;
  * day for every search pushed good older matches out of a 7-day one.
  */
 const AGE_PENALTY = 0.2;
+
+/**
+ * Two stories closer than this are about the same thing. In a test with 4 real
+ * days (2026-12-23), 0.2 split one event over two subjects and 0.3 put different
+ * events together. Like the limits above, it belongs to the embedding model.
+ */
+const SAME_SUBJECT_DISTANCE = 0.25;
 
 /** Save stories we don't have yet and return how many were new. */
 export async function saveStories(
@@ -111,4 +122,41 @@ export function closestStories(
     .where(and(gte(newsStories.publishedAt, since), lt(distance, MAX_DISTANCE)))
     .orderBy(sql`(${distance}) + ${AGE_PENALTY} * ${age} / ${oldest}`)
     .limit(limit);
+}
+
+/**
+ * The stories published from `since` until `until`, each with the ones about the
+ * same thing. It compares every pair, which is fine for a day of stories.
+ */
+export function storiesWithNeighbours(
+  since: Date,
+  until: Date,
+): Promise<StoryWithNeighbours[]> {
+  const other = alias(newsStories, 'other');
+  const inPeriod = (
+    table: typeof newsStories | typeof other,
+  ): SQL | undefined =>
+    and(gte(table.publishedAt, since), lte(table.publishedAt, until));
+  return db
+    .select({
+      id: newsStories.id,
+      url: newsStories.url,
+      title: newsStories.title,
+      outlet: newsStories.outlet,
+      summary: newsStories.summary,
+      publishedAt: newsStories.publishedAt,
+      neighbours: sql<
+        StoryWithNeighbours['neighbours']
+      >`json_agg(json_build_object('id', ${other.id}, 'outlet', ${other.outlet}, 'url', ${other.url}))`,
+    })
+    .from(newsStories)
+    .innerJoin(
+      other,
+      and(
+        inPeriod(other),
+        sql`(${newsStories.embedding} <=> ${other.embedding}) < ${SAME_SUBJECT_DISTANCE}`,
+      ),
+    )
+    .where(inPeriod(newsStories))
+    .groupBy(newsStories.id);
 }

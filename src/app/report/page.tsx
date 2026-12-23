@@ -4,6 +4,7 @@ import Link from 'next/link';
 
 import { getLatestReport } from '@/lib/ai/report/store';
 import { formatLongDate, formatUpdated } from '@/lib/format';
+import { isNewsEnabled } from '@/lib/news/enabled';
 
 import type { Metadata } from 'next';
 
@@ -14,8 +15,14 @@ export const metadata: Metadata = {
   title: 'Daily Report — Cripto Tracker',
 };
 
+const LINK =
+  'text-signal transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-signal';
+
 export default async function ReportPage(): Promise<ReactNode> {
   const report = await getLatestReport();
+  // A saved report keeps its news after the news is turned off.
+  const hasNews =
+    isNewsEnabled() || (report !== null && report.sources.length > 0);
 
   return (
     <main className='relative z-10 mx-auto min-h-screen max-w-3xl px-5 py-12 sm:px-8 sm:py-16'>
@@ -35,8 +42,12 @@ export default async function ReportPage(): Promise<ReactNode> {
         </h1>
         <p className='mt-3 max-w-2xl font-mono text-xs leading-relaxed text-muted'>
           Once a day an AI describes this site&apos;s own prices and prediction
-          scores. It has no news. The app does the math, and checks the prices
-          and percents in the text before it saves the report.
+          scores.{' '}
+          {hasNews
+            ? 'It can also mention news that several outlets wrote about, but nobody checks what those stories say.'
+            : 'It has no news.'}{' '}
+          The app does the math, and checks the prices and percents in the text
+          before it saves the report.
         </p>
       </header>
 
@@ -56,6 +67,29 @@ export default async function ReportPage(): Promise<ReactNode> {
               <p key={paragraph}>{paragraph}</p>
             ))}
           </div>
+          {report.sources.length > 0 && (
+            <div className='mt-6 border-t border-line pt-4 font-mono text-[11px] leading-relaxed text-faint'>
+              <p>
+                News stories, found with{' '}
+                <a
+                  href='https://www.gdeltproject.org/'
+                  className={`${LINK} underline underline-offset-2`}
+                >
+                  The GDELT Project
+                </a>
+                :
+              </p>
+              <ul className='mt-2 flex flex-col gap-2'>
+                {report.sources.map(({ label, href }) => (
+                  <li key={href} className='wrap-anywhere'>
+                    <a href={href} className={LINK}>
+                      {label}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           <aside
             aria-label='About this report'
             className='mt-8 rounded-lg border border-signal/40 bg-surface p-4 font-mono text-xs leading-relaxed text-muted'

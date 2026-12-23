@@ -1,0 +1,1 @@
+ALTER TABLE "daily_reports" ADD COLUMN "sources" jsonb DEFAULT '[]'::jsonb NOT NULL;

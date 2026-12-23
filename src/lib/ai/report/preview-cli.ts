@@ -29,12 +29,18 @@ async function main(): Promise<void> {
 
   const startedAt = Date.now();
   try {
-    const { headline, paragraphs, dataAsOf } = await writeReport(
+    const { headline, paragraphs, dataAsOf, sources } = await writeReport(
       new Date(),
       undefined,
       FEATURE,
     );
     console.log([headline, ...paragraphs].join('\n\n'));
+    console.log(
+      [
+        '\nNews stories used:',
+        ...sources.map(({ label, href }) => `${label}\n  ${href}`),
+      ].join('\n'),
+    );
     console.log(`\nPrices as of ${dataAsOf.toISOString()}.`);
   } finally {
     const [spend] = await db

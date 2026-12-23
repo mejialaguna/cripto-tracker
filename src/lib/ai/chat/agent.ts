@@ -14,10 +14,11 @@ import { DailyBudgetReachedError, withDailyBudget } from '@/lib/ai/budget';
 import { PROVIDER_OVERHEAD_TOKENS, usageOf } from '@/lib/ai/model-usage';
 import { isNewsEnabled } from '@/lib/news/enabled';
 import { findStories } from '@/lib/news/search';
+import { linksTo, readUsedStories } from '@/lib/news/used-stories';
 import type { TokenUsage } from '@/lib/ai/pricing';
 import type { FindStories } from '@/lib/news/search';
 
-import { chatTools, readUsedStories, SEARCH_NEWS, sourcesOf } from './tools';
+import { chatTools, SEARCH_NEWS, sourcesOf } from './tools';
 
 import type { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import type { AgentMiddleware, BaseMessage } from 'langchain';
@@ -260,7 +261,7 @@ export async function answerQuestion(
     .map((message) => message.artifact as NewsArtifact | undefined)
     .filter((search) => search !== undefined);
   const stories = searches.flatMap((search) => search.stories);
-  const { answer, sources } = readUsedStories(last.text, stories);
+  const { text: answer, used } = readUsedStories(last.text, stories);
   if (answer === '') {
     throw new Error(`The model returned no text (${String(stopReason)})`);
   }
@@ -271,7 +272,7 @@ export async function answerQuestion(
 
   return {
     answer: stopReason === 'max_tokens' ? `${answer}… (cut short)` : answer,
-    sources: [...sourcesOf(calls), ...sources],
+    sources: [...sourcesOf(calls), ...linksTo(used ?? [])],
     newsLimitReached:
       stories.length === 0 && searches.some(({ limitReached }) => limitReached),
   };

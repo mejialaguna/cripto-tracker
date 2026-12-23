@@ -1,5 +1,6 @@
 import { desc, eq } from 'drizzle-orm';
 
+import type { ChatSource } from '@/lib/ai/chat/contract';
 import { db } from '@/lib/db/client';
 import { dailyReports } from '@/lib/db/schema';
 
@@ -17,6 +18,8 @@ export type DailyReport = ReportText & {
   day: string;
   dataAsOf: Date;
   model: string;
+  /** The news stories the text is based on. */
+  sources: ChatSource[];
 };
 
 export async function hasReport(day: string): Promise<boolean> {
@@ -52,5 +55,6 @@ export async function getLatestReport(): Promise<DailyReport | null> {
         paragraphs: paragraphsOf(row.body),
         dataAsOf: row.dataAsOf,
         model: row.model,
+        sources: row.sources,
       };
 }

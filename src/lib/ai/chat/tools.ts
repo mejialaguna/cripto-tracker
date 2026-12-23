@@ -12,7 +12,7 @@ import { getCoinForecast, getScoreboard } from '@/lib/predictions/read';
 import { getLatestPrices } from '@/lib/prices/read';
 import { TRACKED_COINS } from '@/lib/prices/tracked-coins';
 import type { FindStories } from '@/lib/news/search';
-import type { NewsStory } from '@/lib/news/story';
+import type { FoundStory } from '@/lib/news/used-stories';
 
 import type { StructuredToolInterface } from '@langchain/core/tools';
 import type { ChatSource } from './contract';
@@ -103,9 +103,6 @@ const newsInput = z.object({
       'How many days back to look: 2 for the latest news, 7 for this week, 30 for this month.',
     ),
 });
-
-/** `id` is how the model says which stories it used. */
-export type FoundStory = NewsStory & { id: number };
 
 /** What one news search tells the agent, beside the text for the model. */
 export type NewsArtifact = { stories: FoundStory[]; limitReached: boolean };
@@ -209,35 +206,4 @@ export function sourcesOf(calls: readonly ToolCall[]): ChatSource[] {
     }
   }
   return [...sources.values()];
-}
-
-const USED_STORIES_LINE = /^\W*used stories:(.*)$/gim;
-
-/**
- * Take the "Used stories: 1, 3" line off an answer and link those stories. The
- * ids come from the model, so only ids of stories it was given count. Without the
- * line there are no links: guessing from the text linked stories that the answer
- * did not use, or that the model had left out on purpose.
- */
-export function readUsedStories(
-  text: string,
-  stories: readonly FoundStory[],
-): { answer: string; sources: ChatSource[] } {
-  const used = new Set(
-    [...text.matchAll(USED_STORIES_LINE)].flatMap(([, list = '']) =>
-      (list.match(/\d+/g) ?? []).map(Number),
-    ),
-  );
-  const byUrl = new Map(
-    stories
-      .filter(({ id }) => used.has(id))
-      .map(
-        ({ url, title, outlet }) =>
-          [url, { label: `${outlet}: ${title}`, href: url }] as const,
-      ),
-  );
-  return {
-    answer: text.replaceAll(USED_STORIES_LINE, '').trim(),
-    sources: [...byUrl.values()],
-  };
 }

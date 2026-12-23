@@ -206,6 +206,11 @@ export const dailyReports = pgTable('daily_reports', {
   /** The latest price hour the report describes. */
   dataAsOf: timestamp('data_as_of', { withTimezone: true }).notNull(),
   model: text('model').notNull(),
+  /** Links to the news stories the text is based on. */
+  sources: jsonb('sources')
+    .$type<{ label: string; href: string }[]>()
+    .notNull()
+    .default([]),
   createdAt: timestamp('created_at', { withTimezone: true })
     .notNull()
     .defaultNow(),

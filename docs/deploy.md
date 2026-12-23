@@ -74,8 +74,8 @@ AI off again, set `AI_DAILY_CAP_USD=0` or remove the key, then redeploy.
 
 ## 6. Start the daily report job
 
-Run `npm run db:migrate` first: the page `/report` needs the `daily_reports` table,
-so do it before you deploy this feature.
+Run `npm run db:migrate` first: the page `/report` needs the `daily_reports` table
+with its `sources` column, so do it before you deploy this feature.
 
 Create a second job in the scheduler:
 
@@ -122,4 +122,7 @@ A good response has status 200 and `"status":"ok"`. `"budget_reached"` or `"limi
 stories are saved and a later run embeds them. Each run reads the last 3 hours, so
 two missed runs lose nothing. Stories are deleted after 90 days.
 
-Without the key the chat works as before and says that it has no news.
+The daily report uses the stories too: it can mention what at least three outlets
+wrote about in the last 24 hours.
+
+Without the key the chat and the report work as before, without news.

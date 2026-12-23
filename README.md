@@ -28,7 +28,7 @@ To put the app online, follow [docs/deploy.md](docs/deploy.md).
 | `npm test`               | Jest (run once)                                                                                                                                   |
 | `npm run test:watch`     | Jest watch                                                                                                                                        |
 | `npm run check`          | typecheck + lint + test (pre-push gate)                                                                                                           |
-| `npm run eval:chat`      | 25 graded questions to the real chat AI. About 1 cent on Haiku, from the daily cap visitors share; uses the database in `.env.local`              |
+| `npm run eval:chat`      | 27 graded questions to the real chat AI. About 1 cent on Haiku, from the daily cap visitors share; uses the database in `.env.local`              |
 | `npm run report:preview` | Writes one real daily report with Opus and prints it with its cost, without saving it. Paid from the daily cap; uses the database in `.env.local` |
 | `npm run news:backfill`  | Adds the last 7 days of news to the database in `.env.local`; `-- 30` adds 30 days. Needs `VOYAGE_API_KEY`                                        |
 

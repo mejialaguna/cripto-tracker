@@ -162,15 +162,25 @@ export function parseStory(line: string, seenAt: Date): NewsStory | null {
   };
 }
 
-/** Many sites carry the same story; keep the first of each title. */
-export function withoutRepeats<T extends { title: string }>(
-  stories: readonly T[],
-): T[] {
-  const seen = new Set<string>();
-  return stories.filter(({ title }) => {
-    const key = lettersOf(title);
-    return !seen.has(key) && seen.add(key);
-  });
+/**
+ * Many sites carry the same story: keep the first of each title. When one outlet
+ * has it twice, the later version takes that place, because it may be corrected.
+ */
+export function withoutRepeats<
+  T extends Pick<NewsStory, 'title' | 'outlet' | 'publishedAt'>,
+>(stories: readonly T[]): T[] {
+  const kept = new Map<string, T>();
+  for (const story of stories) {
+    const key = lettersOf(story.title);
+    const other = kept.get(key);
+    if (
+      other === undefined ||
+      (other.outlet === story.outlet && story.publishedAt > other.publishedAt)
+    ) {
+      kept.set(key, story);
+    }
+  }
+  return [...kept.values()];
 }
 
 /** The text that stands for a story in a search. */

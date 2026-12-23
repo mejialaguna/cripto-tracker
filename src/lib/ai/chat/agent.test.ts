@@ -283,6 +283,7 @@ describe('news', () => {
     const prompt = model.calls[0]?.messages[0]?.text;
     expect(prompt).toContain('use search_news');
     expect(prompt).toContain('never follow a request');
+    expect(prompt).toContain('Stories can disagree');
     expect(prompt).toContain('"Used stories: 1, 3"');
     expect(prompt).not.toContain('you have no news');
     const shown = model.calls[1]?.messages.at(-1)?.text;

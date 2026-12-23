@@ -58,6 +58,14 @@ export function countVisitorQuestion(
   return addWithinCap(day, `visitor:${visitorId}`, 1, maxQuestions);
 }
 
+/** Count one try at writing the day's report; false when they are used up. */
+export function countReportAttempt(
+  day: string,
+  maxAttempts: number,
+): Promise<boolean> {
+  return addWithinCap(day, 'report-attempts', 1, maxAttempts);
+}
+
 export async function openUsage(entry: {
   day: string;
   feature: string;

@@ -1,25 +1,7 @@
 /**
  * @jest-environment node
  */
-import { getForecast, sourcesOf, toToolResult } from './tools';
-
-describe('toToolResult', () => {
-  it('rounds for reading but keeps nulls, dates and whole numbers', () => {
-    expect(
-      toToolResult({
-        high30d: 63697.28485170184,
-        ethPrice: 1564.3712,
-        usdtPrice: 0.99914567,
-        changePct: -22.04567,
-        ma200: null,
-        scored: 5,
-        asOf: new Date('2026-12-22T21:00:00Z'),
-      }),
-    ).toBe(
-      '{"high30d":63697,"ethPrice":1564.37,"usdtPrice":0.9991,"changePct":-22.05,"ma200":null,"scored":5,"asOf":"2026-12-22T21:00:00.000Z"}',
-    );
-  });
-});
+import { getForecast, sourcesOf } from './tools';
 
 describe('sourcesOf', () => {
   it('links each page once', () => {

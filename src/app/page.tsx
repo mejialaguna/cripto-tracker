@@ -35,7 +35,7 @@ export default async function Home(): Promise<ReactNode> {
             Live
           </div>
         </div>
-        <div className='mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] uppercase tracking-widest text-faint'>
+        <div className='mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 font-mono text-[11px] uppercase tracking-widest text-faint'>
           <span>USD</span>
           <span aria-hidden='true'>·</span>
           <span>{coins.length} Assets</span>
@@ -53,6 +53,13 @@ export default async function Home(): Promise<ReactNode> {
             className='text-signal transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-signal'
           >
             Predictions →
+          </Link>
+          <span aria-hidden='true'>·</span>
+          <Link
+            href='/report'
+            className='text-signal transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-signal'
+          >
+            Daily report →
           </Link>
           {isChatEnabled() && (
             <>

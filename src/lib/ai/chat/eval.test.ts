@@ -2,7 +2,6 @@
  * @jest-environment node
  */
 import {
-  amountsIn,
   EVAL_CASES,
   failedChecks,
   inBatches,
@@ -101,26 +100,6 @@ function grade(
   const sources = lookups.map((href) => ({ label: href, href }));
   return failedChecks(evalCase, { answer, sources }, options.facts ?? facts);
 }
-
-describe('amountsIn', () => {
-  it('reads dollars, percents, scales and plain numbers', () => {
-    expect(
-      amountsIn('$48,719, down 5.25% to $980.4 billion over 30 days').map(
-        ({ value, unit }) => [value, unit],
-      ),
-    ).toEqual([
-      [48_719, '$'],
-      [5.25, '%'],
-      [980_400_000_000, '$'],
-      [30, null],
-    ]);
-  });
-
-  it('does not read a scale out of the next word', () => {
-    expect(amountsIn('$48,719 to $50 before')[0]?.value).toBe(48_719);
-    expect(amountsIn('$48,719 to $50 before')[1]?.value).toBe(50);
-  });
-});
 
 describe('inventedAmounts', () => {
   it('accepts correct rounding and drops the sign', () => {

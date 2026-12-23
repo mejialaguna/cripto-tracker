@@ -1,4 +1,4 @@
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 
 import { db } from '@/lib/db/client';
 import { assets, predictions } from '@/lib/db/schema';
@@ -10,6 +10,7 @@ import {
   VOLATILITY_WINDOW_HOURS,
 } from './forecast';
 import { LOGISTIC_VERSION } from './model-backtest';
+import { BASELINE_VERSIONS } from './predict';
 
 import type { Direction } from './baselines';
 import type { CoinForecast } from './forecast';
@@ -133,6 +134,56 @@ export async function getScoreboard(): Promise<CoinScoreboard[]> {
   }
   scoreboard.sort((a, b) => a.symbol.localeCompare(b.symbol));
   return scoreboard;
+}
+
+export type SharedHourScore = Pick<ModelScore, 'scored' | 'correct'> & {
+  symbol: string;
+  modelVersion: string;
+};
+
+/**
+ * Scores per coin and model, counting only the hours for which the logistic and
+ * every baseline have a scored prediction. The models started at different
+ * times, so accuracy over all their hours is not a fair comparison.
+ */
+export async function getSharedHourScores(): Promise<SharedHourScore[]> {
+  const versions = [LOGISTIC_VERSION, ...Object.values(BASELINE_VERSIONS)];
+  const isScored = and(
+    inArray(predictions.modelVersion, versions),
+    eq(predictions.quoteCurrency, QUOTE),
+    isNotNull(predictions.actualClass),
+  );
+  const sharedHours = db
+    .select({
+      assetId: predictions.assetId,
+      targetBucketTs: predictions.targetBucketTs,
+    })
+    .from(predictions)
+    .where(isScored)
+    .groupBy(predictions.assetId, predictions.targetBucketTs)
+    // The primary key allows one row per model and hour, so this means "all".
+    .having(sql`count(*) = ${versions.length}`)
+    .as('shared_hours');
+
+  return db
+    .select({
+      symbol: assets.symbol,
+      modelVersion: predictions.modelVersion,
+      scored: sql<number>`count(*)::int`,
+      correct: sql<number>`count(*) filter (where ${predictions.correct})::int`,
+    })
+    .from(predictions)
+    .innerJoin(assets, eq(assets.id, predictions.assetId))
+    .innerJoin(
+      sharedHours,
+      and(
+        eq(sharedHours.assetId, predictions.assetId),
+        eq(sharedHours.targetBucketTs, predictions.targetBucketTs),
+      ),
+    )
+    .where(isScored)
+    .groupBy(assets.symbol, predictions.modelVersion)
+    .orderBy(assets.symbol, predictions.modelVersion);
 }
 
 /**

@@ -32,8 +32,10 @@ No `NEXT_PUBLIC_` variable is needed. For the three AI limits, a blank value mea
 leave the variable out to get the default.
 
 `COINGECKO_API_KEY` (free) turns on the live prices of the home page; without it the
-page shows the saved hourly prices. The site makes at most 300 requests a day with it,
-and the free plan has 10,000 a month. The machine that runs the backfill needs it too.
+page shows the saved hourly prices. The hourly job uses it too: it works without a key,
+but CoinGecko says that its keyless API is not for scheduled jobs. The site makes at
+most 299 requests a day with the key (275 live, 24 hourly), and the free plan has 10,000
+a month. The machine that runs the backfill needs it too.
 
 4. Deploy, then open the site and check that the coin cards load.
 

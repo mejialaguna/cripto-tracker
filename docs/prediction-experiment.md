@@ -1,8 +1,9 @@
 # Prediction Experiment — Design Spec
 
-> **Status:** design only. No code yet. This document is the plan for a future,
-> separate workstream (its own branch), built _after_ the tracker UI ships (M4).
-> It guides implementation; it is not itself an implementation.
+> **Status (2026-12-23):** mostly built. The baselines, the hourly loop, the backtests,
+> the scoreboard, a logistic model (`logistic-v1`) and an AI predictor are live, and both
+> models are still `shadow`. The gradient-boosted model of §5 is not built, and the
+> choice of §8 for it is open. The text below is the plan as it was written first.
 
 ## 0. The one rule this whole thing exists to enforce
 

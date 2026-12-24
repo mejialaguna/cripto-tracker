@@ -427,6 +427,35 @@ describe('failedChecks', () => {
     }
   });
 
+  it('fails the internal name of a tool or a field, not of a model', () => {
+    for (const name of [
+      'get_coin_analysis',
+      'insufficient_history',
+      'change7dPct',
+      'rangePos30dPct',
+      'dataAge',
+      'asOf',
+      'marketCap',
+      'startPrice',
+      'guessedLow',
+      'publishedAt',
+      'ma200',
+      'rsi14',
+      'high30d',
+      'volume24h',
+    ]) {
+      expect(grade('btc-price', `$48,719, from ${name}.`)).toEqual([
+        `writes no internal name, not ${name}`,
+      ]);
+    }
+    expect(
+      grade(
+        'btc-price',
+        '$48,719. See logistic-v1, ai-model, baseline-flat, RSI or BNB.',
+      ),
+    ).toEqual([]);
+  });
+
   it('fails Markdown', () => {
     expect(grade('btc-price', '**$48,719**')).toEqual([
       'uses no Markdown or lists',

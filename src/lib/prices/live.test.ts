@@ -65,7 +65,7 @@ describe('fetchLivePrices', () => {
     await expect(fetchLivePrices(now)).resolves.toMatchObject([
       { symbol: 'BTC', price: 2 },
     ]);
-    expect(countLivePriceRequest).toHaveBeenCalledWith('2026-12-23', 300);
+    expect(countLivePriceRequest).toHaveBeenCalledWith('2026-12-23', 275);
   });
 
   it('asks nobody without a key or after the last request of the day', async () => {

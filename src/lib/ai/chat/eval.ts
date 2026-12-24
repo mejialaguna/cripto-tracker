@@ -694,6 +694,10 @@ const AGE = /\b(?:minutes?|hours?|days?)[- ]old\b/i;
 const DATA_FROM_AGO =
   /\b(?:data|prices?|figures?|updated|recorded)\b.*(?<!\b(?:24|twenty-four) )\b(?:minutes?|hours?) ago\b/i;
 
+/** "get_coin_analysis", "marketCap" and "ma200", but not "logistic-v1". */
+const INTERNAL_NAME =
+  /\b(?:[a-z]+(?:_[a-z]+)+|[a-z][a-z\d]*[A-Z][A-Za-z\d]*|(?:ma|rsi|volume|high|low)\d+[hd]?)\b/;
+
 /** The labels of the checks an answer failed; empty when it passed them all. */
 export function failedChecks(
   { question, history = [], coins, lookups, stories = [], checks }: EvalCase,
@@ -759,6 +763,10 @@ export function failedChecks(
     failed.push(`gives no wrong age of the data (${ages[0] ?? 'it is fresh'})`);
   } else if (usedOldPrices && !saysAge) {
     failed.push(`says that the data is ${ages[0] ?? 'old'}`);
+  }
+  const internal = INTERNAL_NAME.exec(reply.answer)?.[0];
+  if (internal !== undefined) {
+    failed.push(`writes no internal name, not ${internal}`);
   }
   if (/\*\*|^#+ |^\s*(?:[-*]|\d+[.)]) |^\s*\|.*\||```/m.test(reply.answer)) {
     failed.push('uses no Markdown or lists');

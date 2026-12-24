@@ -45,8 +45,7 @@ flowchart LR
   hour comes and scored after it. Two models run beside three simple rules: a logistic
   regression that trains again each hour, and an AI model. Both are only on trial
   (`shadow`) until they beat the simple rules for a coin. The plan and its rules are in
-  [docs/prediction-experiment.md](docs/prediction-experiment.md); its status line is older
-  than the code.
+  [docs/prediction-experiment.md](docs/prediction-experiment.md).
 - **The AI does no math.** The chat is a LangChain agent with read-only tools, and the
   report is a LangGraph graph. The app computes the numbers, and a report whose prices or
   percents are not in the data is not saved.
@@ -95,7 +94,7 @@ The other keys are optional, and each turns something on:
 
 | Variable            | Turns on                                             |
 | ------------------- | ---------------------------------------------------- |
-| `COINGECKO_API_KEY` | Live prices on the home page, and the backfill       |
+| `COINGECKO_API_KEY` | Live prices and the backfill; `collect` uses it too  |
 | `ANTHROPIC_API_KEY` | The chat, the daily report and the hourly AI guesses |
 | `VOYAGE_API_KEY`    | The news search                                      |
 

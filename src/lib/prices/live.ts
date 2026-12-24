@@ -17,8 +17,11 @@ import type { TrackedCoin } from './tracked-coins';
 const PRICE_URL = 'https://api.coingecko.com/api/v3/simple/price';
 const REQUEST_TIMEOUT_MS = 8_000;
 
-/** The free key has 10,000 requests a month; this leaves some for a backfill. */
-const MAX_REQUESTS_PER_DAY = 300;
+/**
+ * The free key has 10,000 requests a month. The hourly collector takes up to 744 of
+ * them, and this leaves some for a backfill.
+ */
+const MAX_REQUESTS_PER_DAY = 275;
 
 const responseSchema = z.record(
   z.string(),

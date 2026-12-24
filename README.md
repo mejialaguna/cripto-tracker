@@ -124,6 +124,7 @@ These use the database that `DATABASE_URL` in `.env.local` points at:
 | `npm run prices:update`     | Saves Claude's current prices, which the spending limit needs                 | Free                                       |
 | `npm run predict:backtest`  | Tries the simple rules on past hours; only reads                              | Free                                       |
 | `npm run predict:model`     | Tries the logistic model on past hours; only reads                            | Free                                       |
+| `npm run predict:inputs`    | Tries more inputs for the logistic model on past hours; only reads            | Free                                       |
 | `npm run eval:chat`         | Asks the real chat AI 30 questions and grades the answers                     | About 2 cents, from the shared daily limit |
 | `npm run report:preview`    | Writes one real report and prints it with its cost, without saving the report | From the shared daily limit                |
 | `npm run predictor:preview` | Makes one real AI guess and prints it with its cost, without saving the guess | From the predictor's own limit             |

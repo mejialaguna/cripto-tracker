@@ -25,6 +25,7 @@
     "predictor:preview": "tsx src/lib/ai/predictor/preview-cli.ts",
     "predict:backtest": "tsx src/lib/predictions/backtest-cli.ts",
     "predict:model": "tsx src/lib/predictions/model-backtest-cli.ts",
+    "predict:inputs": "tsx src/lib/predictions/input-test-cli.ts",
     "check": "npm run typecheck && npm run lint && npm run test"
   },
   "dependencies": {

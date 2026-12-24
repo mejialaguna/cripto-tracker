@@ -61,17 +61,19 @@ export type ModelBacktestOptions = {
   minTest?: number;
 };
 
-type Example = {
+export type Example = {
+  /** Hour N, the one the prediction is made from. */
+  hour: Date;
   features: number[];
   label: Direction;
   baseline: Record<string, Direction>;
 };
 
 /** One labeled example per scoreable, feature-eligible hour, in time order. */
-function buildExamples(
+export function buildExamples(
   series: readonly ObservedPrice[],
-  windowHours: number,
-  deadBand: number,
+  windowHours: number = MAJORITY_WINDOW_HOURS,
+  deadBand: number = DEFAULT_DEAD_BAND,
 ): Example[] {
   const examples: Example[] = [];
   let windowStartIndex = 0;
@@ -110,6 +112,7 @@ function buildExamples(
     }
 
     examples.push({
+      hour: asOf.bucketTs,
       features,
       label: classifyReturn(returnFraction(asOf.price, next.price), deadBand),
       baseline,
@@ -172,7 +175,7 @@ function balancedAccuracyPct(
   return (recalls.reduce((sum, value) => sum + value, 0) / recalls.length) * 100;
 }
 
-function evaluate(
+export function evaluate(
   model: string,
   predictions: readonly Direction[],
   labels: readonly Direction[],

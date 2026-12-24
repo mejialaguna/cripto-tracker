@@ -311,3 +311,29 @@ Server Component, `force-dynamic`, reading a new
 5. Whether to include a true **online learner** as a separate model_version
    (§5) for genuine per-hour adaptation.
 6. Scoreboard placement: standalone `/predictions` vs. per-coin section.
+
+## 13. Results: more inputs for the logistic (2026-12-23)
+
+**Question:** does one more input make `logistic-v1` better on past hours?
+`npm run predict:inputs` tries each input alone, on the hours saved so far (about
+4,100 per coin, with a gap from 2026-07-18 to 2026-09-23), in 5 walk-forward blocks.
+
+**The rule, set before the first run:** keep an input only if it wins in most blocks,
+on balanced accuracy and on log-loss, for more than half of the coins.
+
+| Input                                                            | Helps      | Log-loss gain, 95% range     | Verdict |
+| ---------------------------------------------------------------- | ---------- | ---------------------------- | ------- |
+| Volume against 1 hour before, 1 day before and its 7-day average | 0 of 5     | −0.0005 (−0.0020 to +0.0009) | dropped |
+| Bitcoin's last 1 and 3 hours, for the other coins                | 0 of 4     | −0.0005 (−0.0011 to +0.0001) | dropped |
+| Hour of the day and day of the week                              | 2 of 5     | −0.0002 (−0.0027 to +0.0025) | dropped |
+| Random numbers, three tries, to see what luck looks like         | 2, 0 and 0 | −0.0001, −0.0011 and −0.0012 | —       |
+
+None passed, and the best one did no better than random numbers. `logistic-v1` stays as
+it is. This says nothing about a model that can combine inputs in other ways, such as
+the gradient-boosted trees of §5.
+
+**Not tested: exchange data** (buying against selling, funding rate, open interest).
+The terms were read on 2026-12-23. OKX allows its market data only for one's own
+trading. Kraken forbids collecting data with scripts, and apps without its permission.
+Binance's free files allow personal research, but no readable terms were found for using
+its live data on a public site. Read the terms again before any use.

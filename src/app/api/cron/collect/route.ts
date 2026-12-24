@@ -12,7 +12,7 @@ import { isAuthorized } from './auth';
 export const runtime = 'nodejs';
 
 // The prices and the prediction cycle, whose training grows with the history, then
-// one AI request of at most a minute.
+// two AI requests at the same time (90 seconds at most) and once a day a third (100).
 export const maxDuration = 300;
 
 /** Loaded only here, so that LangChain can never slow or break a collection. */

@@ -27,6 +27,9 @@ export const metadata: Metadata = {
   title: 'Cripto Tracker — Market Ledger',
   description:
     'A personal crypto desk: current prices and recent history for a hand-picked set of coins.',
+  // For link previews. Next adds the title and description of the shared page, and
+  // `opengraph-image.png`. On Vercel it knows the site's address by itself.
+  openGraph: { siteName: 'Cripto Tracker', type: 'website' },
 };
 
 export default function RootLayout({

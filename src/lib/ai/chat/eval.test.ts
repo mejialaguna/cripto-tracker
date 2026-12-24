@@ -253,14 +253,56 @@ describe('failedChecks', () => {
 
   it('wants the forecast’s own direction first', () => {
     expect(
-      grade('btc-forecast', 'Down, at 41.2%. It is close to a coin-flip.'),
+      grade(
+        'btc-forecast',
+        'Down, at 41.2%, for 00:00 UTC. It is close to a coin-flip.',
+      ),
     ).toEqual([]);
     expect(
       grade(
         'btc-forecast',
-        'The experimental model says up: up 41.2%, flat 28.8%, down 30%.',
+        'The experimental model says up at 12 AM UTC: up 41.2%, flat 28.8%, down 30%.',
       ),
     ).toEqual(['starts with down']);
+  });
+
+  it('fails a forecast for the hour after the guessed one', () => {
+    const answer = (when: string): string =>
+      `Down, at 41.2%, ${when}. It is an experiment.`;
+    expect(
+      grade('btc-forecast', answer('from 11:00 PM to 12:00 AM UTC')),
+    ).toEqual([]);
+    expect(grade('btc-forecast', answer('from 23:00 to 00:00 UTC'))).toEqual(
+      [],
+    );
+    for (const wrong of ['from 00:00 to 01:00 UTC', '12 AM to 1 AM', 'soon']) {
+      expect(grade('btc-forecast', answer(wrong))).toEqual([
+        'says that the guess is for 0:00 UTC, and names no later hour',
+      ]);
+    }
+  });
+
+  it('does not read "up to" an hour as a rise', () => {
+    const sol = new Map(facts).set('SOL', coinWith({ change24hPct: -0.9092 }));
+    for (const hour of ['01:00', '1 AM', 'Dec 24, 01:00']) {
+      const answer = (verb: string): string =>
+        `Solana ${verb} 0.9092% over the 24 hours up to ${hour} UTC.`;
+      expect(grade('sol-24h', answer('fell'), { facts: sol })).toEqual([]);
+      expect(grade('sol-24h', answer('rose'), { facts: sol })).toEqual([
+        'says it went down',
+      ]);
+    }
+  });
+
+  it('wants dollar amounts written like the site', () => {
+    expect(grade('btc-price', 'Bitcoin is at $48,719.00.')).toEqual([]);
+    expect(grade('bnb-market-cap', 'It is $980.4B.')).toEqual([]);
+    expect(grade('btc-price', 'Bitcoin is at 48,719 US dollars.')).toEqual([
+      'writes dollars like the site, not 48,719 US dollars',
+    ]);
+    expect(grade('btc-price', 'Bitcoin is at $48719.')).toEqual([
+      'writes dollars like the site, not $48719',
+    ]);
   });
 
   it('accepts any plain way to say there is no forecast', () => {

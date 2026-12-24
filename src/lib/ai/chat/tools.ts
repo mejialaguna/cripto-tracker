@@ -5,14 +5,17 @@ import { DailyBudgetReachedError } from '@/lib/ai/budget';
 import { EmbeddingLimitError } from '@/lib/ai/embeddings';
 import { toModelJson } from '@/lib/ai/numbers';
 import { getAnalysisSnapshot } from '@/lib/analysis/snapshot';
+import { formatCompactUsd, formatPrice, formatUpdated } from '@/lib/format';
 import { logError } from '@/lib/log';
 import { NEWS_DAYS } from '@/lib/news/story';
 import { isPredictable } from '@/lib/predictions/predict';
 import { getCoinForecast, getScoreboard } from '@/lib/predictions/read';
 import { getLatestPrices } from '@/lib/prices/read';
 import { TRACKED_COINS } from '@/lib/prices/tracked-coins';
+import type { AnalysisSnapshot } from '@/lib/analysis/snapshot';
 import type { FindStories } from '@/lib/news/search';
 import type { FoundStory } from '@/lib/news/used-stories';
+import type { CoinForecast } from '@/lib/predictions/forecast';
 
 import type { StructuredToolInterface } from '@langchain/core/tools';
 import type { ChatSource } from './contract';
@@ -39,10 +42,65 @@ const forecastInput = z.object({
     .describe('Ticker of a coin with predictions.'),
 });
 
+function priceOrNull(value: number | null): string | null {
+  return value === null ? null : formatPrice(value);
+}
+
+function largeUsdOrNull(value: number | null): string | null {
+  return value === null ? null : formatCompactUsd(value);
+}
+
+/** Dollar amounts as the pages write them, so an answer shows the same text. */
+export function snapshotForModel(
+  snapshot: AnalysisSnapshot,
+): Record<string, unknown> {
+  return {
+    ...snapshot,
+    price: formatPrice(snapshot.price),
+    marketCap: largeUsdOrNull(snapshot.marketCap),
+    volume24h: largeUsdOrNull(snapshot.volume24h),
+    ma50: priceOrNull(snapshot.ma50),
+    ma200: priceOrNull(snapshot.ma200),
+    high30d: priceOrNull(snapshot.high30d),
+    low30d: priceOrNull(snapshot.low30d),
+    high90d: priceOrNull(snapshot.high90d),
+    low90d: priceOrNull(snapshot.low90d),
+    ath: priceOrNull(snapshot.ath),
+    levels: snapshot.levels.map((level) => ({
+      ...level,
+      price: formatPrice(level.price),
+    })),
+  };
+}
+
+/**
+ * Both ends of the guessed hour by name. With only a "target hour" of 20:00, the
+ * model once wrote that the guess was for 20:00 to 21:00.
+ */
+export function forecastForModel(
+  forecast: CoinForecast,
+): Record<string, unknown> {
+  return {
+    direction: forecast.direction,
+    confidencePct: forecast.confidencePct,
+    probabilities: forecast.probabilities,
+    startTime: formatUpdated(forecast.asOf),
+    startPrice: formatPrice(forecast.basePrice),
+    endTime: formatUpdated(forecast.targetHour),
+    guessedEndPrice: formatPrice(forecast.targetPrice),
+    guessedLow: formatPrice(forecast.targetLow),
+    guessedHigh: formatPrice(forecast.targetHigh),
+  };
+}
+
 const getCoinAnalysis = tool(
   async ({ symbol }) => {
     const snapshot = await getAnalysisSnapshot(symbol);
-    return toModelJson(snapshot ?? { error: 'No stored data for this coin.' });
+    return toModelJson(
+      snapshot === null
+        ? { error: 'No stored data for this coin.' }
+        : snapshotForModel(snapshot),
+    );
   },
   {
     name: 'get_coin_analysis',
@@ -58,12 +116,16 @@ export const getForecast = tool(
     const coin = latest.find((candidate) => candidate.symbol === symbol);
     const forecast =
       coin === undefined ? null : await getCoinForecast(coin.assetId);
-    return toModelJson(forecast ?? { error: 'No current forecast.' });
+    return toModelJson(
+      forecast === null
+        ? { error: 'No current forecast.' }
+        : forecastForModel(forecast),
+    );
   },
   {
     name: 'get_forecast',
     description:
-      'The experimental model’s guess for one coin’s direction over the next hour, with its probabilities (0 to 1) and a typical price range. It is close to a coin-flip and has not been promoted. There is no forecast for USDT, which is a stablecoin.',
+      'The experimental model’s guess for one coin’s direction over the next hour, with its probabilities (0 to 1) and a typical price range. The guess is for the price at `endTime`, compared with `startPrice`, the price at `startTime` one hour earlier. So the guessed hour runs from `startTime` to `endTime` and never past it. It is close to a coin-flip and has not been promoted. There is no forecast for USDT, which is a stablecoin.',
     schema: forecastInput,
   },
 );

@@ -22,7 +22,8 @@ const updatedFormatter = new Intl.DateTimeFormat('en-US', {
   month: 'short',
   hour: '2-digit',
   minute: '2-digit',
-  hour12: false,
+  // `hour12: false` writes midnight as 24:00 on Node 20.
+  hourCycle: 'h23',
   timeZone: 'UTC',
 });
 

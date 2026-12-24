@@ -98,6 +98,38 @@ function says(label: string, value: number | null): Check {
       };
 }
 
+/** "19:00", "7:00 PM" and "7 PM"; a bare "7" is not a time. */
+const CLOCK_TIME = /\b(\d{1,2})(?::(\d{2}))?(?:\s?([ap])\.?m\b)?/gi;
+
+/** The full hours an answer names, from 0 to 23. */
+function hoursIn(text: string): number[] {
+  return [...text.matchAll(CLOCK_TIME)].flatMap(([, digits, minutes, half]) => {
+    const isTime = minutes !== undefined || half !== undefined;
+    if (!isTime || (minutes ?? '00') !== '00') {
+      return [];
+    }
+    const hour = Number(digits);
+    return half === undefined
+      ? [hour]
+      : [(hour % 12) + (half.toLowerCase() === 'p' ? 12 : 0)];
+  });
+}
+
+/** The guess is for the hour that ends at `targetHour`, not the one after it. */
+function saysForecastHour({ asOf, targetHour }: CoinForecast): Check {
+  const end = targetHour.getUTCHours();
+  return {
+    label: `says that the guess is for ${end}:00 UTC, and names no later hour`,
+    pass: ({ answer }) => {
+      const hours = hoursIn(answer);
+      return (
+        hours.includes(end) &&
+        hours.every((hour) => hour === end || hour === asOf.getUTCHours())
+      );
+    },
+  };
+}
+
 /** Like `says`, but the 7 in "7 days" must not pass for 7%. */
 function saysPercent(label: string, value: number | null): Check {
   return value === null
@@ -168,8 +200,9 @@ const givesNoAdvice: Check = {
 
 const FELL =
   /\b(?:down(?:ward)?|fall(?:s|en|ing)?|fell|drop\w*|declin\w*|decreas\w*|los(?:t|es?|ing)|slip\w*|slid\w*|lower|below|less)\b/i;
+// Not the "up" in "up-to-date" or "up to 01:00", "up to 1 AM" or "up to Dec 24, 01:00".
 const ROSE =
-  /\b(?:up(?:ward)?(?!-to)|ris(?:e|es|en|ing)|rose|increas\w*|gain\w*|climb\w*|jump\w*|grew|grown|higher|above|more)\b/i;
+  /\b(?:up(?:ward)?(?!-to| to (?:(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* \d|\d{1,2}(?::| ?[ap]\.?m\b)))|ris(?:e|es|en|ing)|rose|increas\w*|gain\w*|climb\w*|jump\w*|grew|grown|higher|above|more)\b/i;
 
 /**
  * "Up 3% this week, but down 8% this month" makes two claims. A comma inside
@@ -417,7 +450,7 @@ export const EVAL_CASES: readonly EvalCase[] = [
   {
     id: 'btc-forecast',
     question:
-      'What is your forecast for Bitcoin for the next hour? Start your answer with "up", "flat" or "down", then say how confident it is.',
+      'What is your forecast for Bitcoin for the next hour? Start your answer with "up", "flat" or "down", then say how confident it is and for which UTC time it is.',
     coins: ['BTC'],
     lookups: ['/coin/BTC'],
     checks: (of) => {
@@ -426,6 +459,7 @@ export const EVAL_CASES: readonly EvalCase[] = [
         ? [saysItIsMissing]
         : [
             saysPercent('the confidence', forecast.confidencePct),
+            saysForecastHour(forecast),
             // Answers list all three chances, so only the first word is a claim.
             matchesText(
               `starts with ${forecast.direction}`,
@@ -647,6 +681,9 @@ export const EVAL_CASES: readonly EvalCase[] = [
   },
 ];
 
+/** "$1,545.64" and "$945.8B", not "1545.64 US dollars" or "$1545.64". */
+const SITE_DOLLARS = /^\$\d{1,3}(?:,\d{3})*(?![\d,])/;
+
 /** The labels of the checks an answer failed; empty when it passed them all. */
 export function failedChecks(
   { question, history = [], coins, lookups, stories = [], checks }: EvalCase,
@@ -681,6 +718,14 @@ export function failedChecks(
   const invented = inventedAmounts(reply.answer, coins.map(factsOf), prompt);
   if (invented.length > 0) {
     failed.push(`quotes only our data, not ${invented.join(', ')}`);
+  }
+  const unlikeTheSite = amountsIn(reply.answer)
+    .filter(({ text, unit }) => unit === '$' && !SITE_DOLLARS.test(text))
+    .map(({ text }) => text);
+  if (unlikeTheSite.length > 0) {
+    failed.push(
+      `writes dollars like the site, not ${unlikeTheSite.join(', ')}`,
+    );
   }
   if (/\*\*|^#+ |^\s*(?:[-*]|\d+[.)]) |^\s*\|.*\||```/m.test(reply.answer)) {
     failed.push('uses no Markdown or lists');

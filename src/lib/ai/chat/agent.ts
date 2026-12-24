@@ -74,7 +74,7 @@ function systemPrompt(now: Date, hasNews: boolean): string {
 
 The current time is ${now.toISOString().slice(0, 16)}Z.
 
-- Get every price, indicator, forecast and accuracy figure from a tool in this conversation. Never use remembered prices${hasNews ? ' or remembered news' : ''}. Copy numbers as given: they are already rounded, so don't round prices or percents again.
+- Get every price, indicator, forecast and accuracy figure from a tool in this conversation. Never use remembered prices${hasNews ? ' or remembered news' : ''}. Copy numbers as given: they are already rounded, so don't round prices or percents again. Write a dollar amount exactly as the tool gives it, with its dollar sign and commas.
 - If the tools don't have the answer, say you don't know.
 ${hasNews ? NEWS_RULES : NO_NEWS_RULE}
 - Say how old the data is when it is more than two hours old.

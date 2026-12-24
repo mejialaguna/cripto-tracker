@@ -8,7 +8,8 @@ import { getAnalysisSnapshot } from '@/lib/analysis/snapshot';
 import { DailyBudgetReachedError } from '@/lib/ai/budget';
 import { EmbeddingLimitError } from '@/lib/ai/embeddings';
 import * as ledger from '@/lib/ai/ledger';
-import { getScoreboard } from '@/lib/predictions/read';
+import { getCoinForecast, getScoreboard } from '@/lib/predictions/read';
+import { getLatestPrices } from '@/lib/prices/read';
 import type { NewsStory } from '@/lib/news/story';
 
 import {
@@ -21,6 +22,7 @@ import {
 jest.mock('@/lib/ai/ledger');
 jest.mock('@/lib/analysis/snapshot');
 jest.mock('@/lib/predictions/read');
+jest.mock('@/lib/prices/read');
 jest.mock('@/env', () => ({
   env: {
     AI_DAILY_CAP_USD: 1,
@@ -103,6 +105,84 @@ describe('answerQuestion', () => {
         usage: { inputTokens: 900, outputTokens: 100 },
       }),
     );
+  });
+
+  it('gives the model prices and hours as the pages write them', async () => {
+    jest.mocked(getAnalysisSnapshot).mockResolvedValue({
+      coin: {
+        assetId: 1,
+        coingeckoId: 'bitcoin',
+        symbol: 'BTC',
+        name: 'Bitcoin',
+      },
+      asOf: new Date('2026-12-23T19:00:00Z'),
+      price: 48_719,
+      change24hPct: null,
+      change7dPct: null,
+      change30dPct: null,
+      marketCap: null,
+      volume24h: null,
+      ma50: null,
+      ma200: null,
+      regime: 'insufficient_history',
+      high30d: null,
+      low30d: null,
+      rangePos30dPct: null,
+      high90d: null,
+      low90d: null,
+      rangePos90dPct: null,
+      ath: null,
+      drawdownFromAthPct: null,
+      rsi14: null,
+      volatility30dPct: null,
+      volumeTrendPct: null,
+      dailyCandles: 1,
+      levels: [],
+    });
+    jest.mocked(getLatestPrices).mockResolvedValue([
+      {
+        assetId: 1,
+        coingeckoId: 'bitcoin',
+        symbol: 'BTC',
+        name: 'Bitcoin',
+        price: 48_719,
+        marketCap: null,
+        volume24h: null,
+        bucketTs: new Date('2026-12-23T19:00:00Z'),
+      },
+    ]);
+    jest.mocked(getCoinForecast).mockResolvedValue({
+      asOf: new Date('2026-12-23T19:00:00Z'),
+      targetHour: new Date('2026-12-23T20:00:00Z'),
+      basePrice: 48_719,
+      direction: 'up',
+      probabilities: { up: 0.4, flat: 0.3, down: 0.3 },
+      confidencePct: 40,
+      targetPrice: 48_730,
+      targetLow: 48_300,
+      targetHigh: 49_100,
+    });
+    const model = fakeModel()
+      .respond(
+        modelReply('', {
+          calls: [
+            {
+              name: 'get_coin_analysis',
+              args: { symbol: 'BTC' },
+              id: 'prices',
+            },
+            { name: 'get_forecast', args: { symbol: 'BTC' }, id: 'guess' },
+          ],
+        }),
+      )
+      .respond(modelReply('Done.'));
+
+    await answerQuestion(ask, { model });
+    const [prices, guess] = (model.calls[1]?.messages ?? [])
+      .slice(-2)
+      .map(({ text }) => text);
+    expect(prices).toContain('"price":"$48,719.00"');
+    expect(guess).toContain('"endTime":"Dec 23, 20:00 UTC"');
   });
 
   it('sends earlier questions and answers with a follow-up', async () => {

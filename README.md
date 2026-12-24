@@ -51,7 +51,7 @@ flowchart LR
   percents are not in the data is not saved.
 - **AI spending has a hard limit.** Each AI call reserves its highest possible cost in the
   database before it starts. Visitors' features share one daily limit ($2 by default), and
-  the hourly predictor has its own ($1 by default).
+  the hourly predictor has its own ($2 by default).
 - **News search works by meaning.** Headlines come from
   [The GDELT Project](https://www.gdeltproject.org/), and pgvector finds the closest ones.
 
@@ -115,18 +115,18 @@ The other keys are optional, and each turns something on:
 
 These use the database that `DATABASE_URL` in `.env.local` points at:
 
-| Command                     | What it does                                                                  | Cost                                       |
-| --------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------ |
-| `npm run db:migrate`        | Applies the migrations                                                        | Free                                       |
-| `npm run db:backfill`       | Adds 90 days of hourly prices                                                 | Free                                       |
-| `npm run news:backfill`     | Adds the last 7 days of news; `-- 30` adds 30 days                            | Voyage tokens, from the shared daily limit |
-| `npm run prices:update`     | Saves Claude's current prices, which the spending limit needs                 | Free                                       |
-| `npm run predict:backtest`  | Tries the simple rules on past hours; only reads                              | Free                                       |
-| `npm run predict:model`     | Tries the logistic model on past hours; only reads                            | Free                                       |
-| `npm run predict:inputs`    | Tries more inputs for the logistic model on past hours; only reads            | Free                                       |
-| `npm run eval:chat`         | Asks the real chat AI 30 questions and grades the answers                     | About 2 cents, from the shared daily limit |
-| `npm run report:preview`    | Writes one real report and prints it with its cost, without saving the report | From the shared daily limit                |
-| `npm run predictor:preview` | Makes one real AI guess and prints it with its cost, without saving the guess | From the predictor's own limit             |
+| Command                     | What it does                                                                               | Cost                                       |
+| --------------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------ |
+| `npm run db:migrate`        | Applies the migrations                                                                     | Free                                       |
+| `npm run db:backfill`       | Adds 90 days of hourly prices                                                              | Free                                       |
+| `npm run news:backfill`     | Adds the last 7 days of news; `-- 30` adds 30 days                                         | Voyage tokens, from the shared daily limit |
+| `npm run prices:update`     | Saves Claude's current prices, which the spending limit needs                              | Free                                       |
+| `npm run predict:backtest`  | Tries the simple rules on past hours; only reads                                           | Free                                       |
+| `npm run predict:model`     | Tries the logistic model on past hours; only reads                                         | Free                                       |
+| `npm run predict:inputs`    | Tries more inputs for the logistic model on past hours; only reads                         | Free                                       |
+| `npm run eval:chat`         | Asks the real chat AI 30 questions and grades the answers                                  | About 2 cents, from the shared daily limit |
+| `npm run report:preview`    | Writes one real report and prints it with its cost, without saving the report              | From the shared daily limit                |
+| `npm run predictor:preview` | Makes two real AI guesses and a review, and prints them with the cost, without saving them | From the predictor's own limit             |
 
 After a change to `src/lib/db/schema.ts`, `npm run db:generate` writes the migration.
 

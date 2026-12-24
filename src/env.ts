@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { PREDICTOR_EFFORTS } from './lib/ai/predictor/efforts';
+
 /** A model without a known price is refused at the first call (`budget.ts`). */
 const claudeModel = z
   .string()
@@ -40,12 +42,15 @@ const schema = z.object({
   AI_REPORT_MODEL: claudeModel.default('claude-opus-5-6'),
   // The hourly price guesses. A new model starts with a new score.
   AI_PREDICTOR_MODEL: claudeModel.default('claude-opus-5-6'),
+  // How long it thinks before each guess. Another level starts with a new score too,
+  // and costs more or less, so check the cap below.
+  AI_PREDICTOR_EFFORT: z.enum(PREDICTOR_EFFORTS).default('medium'),
   // Their own ceiling per UTC day, apart from AI_DAILY_CAP_USD. 0 or blank is off.
   AI_PREDICTOR_DAILY_CAP_USD: z.coerce
     .number()
     .finite()
     .nonnegative()
-    .default(1),
+    .default(2),
   // Turns stories and questions into embeddings. Without it there is no news.
   VOYAGE_API_KEY: z.string().min(1).optional(),
   // A key made in MongoDB Atlas needs https://ai.mongodb.com/v1/embeddings.

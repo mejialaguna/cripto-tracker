@@ -25,7 +25,8 @@ site will use the same one unless you create a second database in Neon.
 | `DATABASE_URL`               | yes      | Neon pooled connection string                 |
 | `CRON_SECRET`                | yes      | New random value from `openssl rand -hex 32`  |
 | `AI_DAILY_CAP_USD`           | no       | Max AI spend per UTC day; default 2, 0 is off |
-| `AI_PREDICTOR_DAILY_CAP_USD` | no       | The same for the hourly predictor; default 1  |
+| `AI_PREDICTOR_DAILY_CAP_USD` | no       | The same for the hourly predictor; default 2  |
+| `AI_PREDICTOR_EFFORT`        | no       | `low`, `medium` or `high`; default `medium`   |
 | `AI_VISITOR_DAILY_QUESTIONS` | no       | AI questions per visitor per day; default 10  |
 
 No `NEXT_PUBLIC_` variable is needed. For the three AI limits, a blank value means 0;
@@ -73,9 +74,16 @@ Then add `ANTHROPIC_API_KEY` in Vercel and redeploy. That turns on the chat at
 `/ask` and its link in the menu, and lets the daily report job run. Without
 the key, all of them stay off and nothing calls an AI model.
 
-The key also starts the Claude predictor: the hourly price job makes one request
-for all coins after it has answered, and saves the guesses as a shadow model for
-`/predictions`. It cost about 1.5 cents an hour with Opus in a test. Its cap,
+The key also starts the Claude predictor: the hourly price job makes two requests
+for all coins after it has answered, and saves the guesses as two shadow models for
+`/predictions`. One is plain. The other also gets its own past guesses, what really
+happened, and lessons that it writes for itself once a day; run `npm run db:migrate`
+before you deploy it, because the lessons need the `predictor_lessons` table. In two
+tests with Opus, at `medium` and `high` effort, both guesses together cost about 4
+cents. That is about $1 a day with the review. The app also reserves about 40 cents
+before each pair of guesses, so a cap of $1 stops them before the end of the day. To
+see the cost, run `npm run predictor:preview`. When the cap is reached, there are no
+more guesses until 00:00 UTC. The cap,
 `AI_PREDICTOR_DAILY_CAP_USD`, is separate from `AI_DAILY_CAP_USD`, so the most the
 site can spend in a day is the sum of both. `0` turns the predictor off.
 
@@ -109,7 +117,9 @@ without saving it, run `npm run report:preview`.
 `AI_CHAT_MODEL` sets the Claude model of the chat (`claude-haiku-5-5` by default),
 `AI_REPORT_MODEL` that of the report and `AI_PREDICTOR_MODEL` that of the predictor
 (both `claude-opus-5-6` by default). A new predictor model starts with a new score;
-the guesses of the old one stay on `/predictions`.
+the guesses of the old one stay on `/predictions`. `AI_PREDICTOR_EFFORT` (`low`,
+`medium` or `high`; `medium` by default) sets how long the predictor thinks. A change
+starts a new score too, and the learning predictor writes new lessons.
 
 1. Set the new model in `.env.local` and run `npm run prices:update`. It must show a
    price for the model. The cap needs it, so a model without a price is refused.

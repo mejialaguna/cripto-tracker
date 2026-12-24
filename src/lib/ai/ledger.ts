@@ -79,6 +79,14 @@ export function takePredictorHour(hour: Date): Promise<boolean> {
   return addWithinCap(day, `predictor:${time.slice(0, 2)}`, 1, 1);
 }
 
+/** Count one try at the predictor's daily review; false when they are used up. */
+export function countPredictorReview(
+  day: string,
+  maxAttempts: number,
+): Promise<boolean> {
+  return addWithinCap(day, 'predictor-review', 1, maxAttempts);
+}
+
 /** Count one news search of the whole site in this minute; false when over. */
 export function countNewsSearch(
   now: Date,

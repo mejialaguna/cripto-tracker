@@ -127,6 +127,12 @@ export type Guess = {
   probabilities: Record<Direction, number>;
 };
 
+export type CoinGuess = Guess & {
+  assetId: number;
+  symbol: string;
+  basePrice: number;
+};
+
 /**
  * The guesses by coin. A coin whose chances don't add up to 100 is left out,
  * and a reply in another shape throws: a guess is never made up or repaired.

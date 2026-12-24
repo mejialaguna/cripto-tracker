@@ -1,11 +1,16 @@
 import type { ReactNode } from 'react';
 
+import { modelLabel } from '@/components/predictions/direction';
 import { ScoreboardCard } from '@/components/predictions/scoreboard-card';
 import {
   isPredictorEnabled,
   predictorVersion,
 } from '@/lib/ai/predictor/settings';
-import { getScoreboard, getSharedHourScores } from '@/lib/predictions/read';
+import {
+  getPublicName,
+  getScoreboard,
+  getSharedHourScores,
+} from '@/lib/predictions/read';
 
 import type { Metadata } from 'next';
 
@@ -18,9 +23,14 @@ export const metadata: Metadata = {
 
 export default async function PredictionsPage(): Promise<ReactNode> {
   const hasAiModel = isPredictorEnabled();
-  const [scoreboard, sharedScores] = await Promise.all([
+  const [scoreboard, sharedScores, learnerName] = await Promise.all([
     getScoreboard(),
-    getSharedHourScores(hasAiModel ? [predictorVersion()] : []),
+    getSharedHourScores(
+      hasAiModel
+        ? [predictorVersion('plain'), predictorVersion('learning')]
+        : [],
+    ),
+    hasAiModel ? getPublicName(predictorVersion('learning')) : undefined,
   ]);
 
   return (
@@ -33,11 +43,13 @@ export default async function PredictionsPage(): Promise<ReactNode> {
           Each model guesses the next hour&apos;s direction, and is scored when
           that hour has passed.{' '}
           {hasAiModel
-            ? 'A logistic model and an AI model run'
+            ? 'A logistic model and two AI models run'
             : 'A logistic model runs'}{' '}
           in shadow beside the naive baselines. A model is promoted{' '}
           <span className='font-semibold text-ink'>only</span> if it beats them
           per coin.
+          {learnerName !== undefined &&
+            ` ${modelLabel(learnerName)} also learns: it sees how its past guesses turned out, and writes itself new lessons every day.`}
         </p>
       </header>
 

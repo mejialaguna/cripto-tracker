@@ -7,11 +7,17 @@ config({ path: '.env.local' });
 const FEATURE = 'predictor-preview';
 const MICRO_USD_PER_USD = 1_000_000;
 
-/** Makes one real guess and prints it with its cost. Saves no guess. */
+/**
+ * Makes one real guess as each predictor, writes lessons, and prints all with the
+ * cost. Saves neither guesses nor lessons.
+ */
 async function main(): Promise<void> {
   const { env } = await import('@/env');
   const { isPredictorEnabled } = await import('./settings');
-  const { guessNextHour } = await import('./predictor');
+  const { guessNextHour, readHour } = await import('./predictor');
+  const { buildDiary, buildRecord } = await import('./record');
+  const { writeLessons } = await import('./review');
+  const { getLessonSets, getPastGuesses } = await import('./store');
   const { getLatestPrices } = await import('@/lib/prices/read');
   const { db } = await import('@/lib/db/client');
   const { aiUsage } = await import('@/lib/db/schema');
@@ -35,28 +41,53 @@ async function main(): Promise<void> {
     .select({ id: sql<number>`coalesce(max(${aiUsage.id}), 0)::int` })
     .from(aiUsage);
   console.log(
-    `One guess with ${env.AI_PREDICTOR_MODEL} from prices up to ${hour.toISOString()}. It costs real money, inside the predictor's own daily cap.\n`,
+    `Two guesses and a review with ${env.AI_PREDICTOR_MODEL} at ${env.AI_PREDICTOR_EFFORT} effort, from prices up to ${hour.toISOString()}. It costs real money, inside the predictor's own daily cap.\n`,
   );
 
   try {
-    for (const guess of await guessNextHour(hour, undefined, FEATURE)) {
-      const { up, flat, down } = guess.probabilities;
-      const chances = [up, flat, down].map((chance) => chance.toFixed(2));
-      console.log(
-        `${guess.symbol}: ${guess.predictedClass} (up, flat, down: ${chances.join(', ')})`,
-      );
+    const [input, past, lessonSets] = await Promise.all([
+      readHour(hour),
+      getPastGuesses(hour),
+      getLessonSets(hour),
+    ]);
+    const notes = {
+      record: buildRecord(buildDiary(past)),
+      lessons: lessonSets.at(-1)?.lessons ?? [],
+    };
+    for (const [name, given] of [
+      ['Plain', null],
+      ['Learning', notes],
+    ] as const) {
+      console.log(`${name}:`);
+      for (const guess of await guessNextHour(
+        input,
+        given,
+        undefined,
+        FEATURE,
+      )) {
+        const { up, flat, down } = guess.probabilities;
+        const chances = [up, flat, down].map((chance) => chance.toFixed(2));
+        console.log(
+          `  ${guess.symbol}: ${guess.predictedClass} (up, flat, down: ${chances.join(', ')})`,
+        );
+      }
     }
+    const lessons = await writeLessons(past, lessonSets, undefined, FEATURE);
+    console.log(
+      `Lessons:\n${lessons === null ? '  too few scored hours yet' : lessons.map((lesson) => `  - ${lesson}`).join('\n')}`,
+    );
   } finally {
     const [spend] = await db
       .select({
         microUsd: sql<number>`coalesce(sum(coalesce(${aiUsage.actualMicroUsd}, ${aiUsage.reservedMicroUsd})), 0)::int`,
+        costs: sql<string>`string_agg(coalesce(${aiUsage.actualMicroUsd}, ${aiUsage.reservedMicroUsd}) || ' (' || coalesce(${aiUsage.outputTokens}, 0) || ' output tokens)', ', ' order by ${aiUsage.id})`,
       })
       .from(aiUsage)
       .where(
         and(eq(aiUsage.feature, FEATURE), gt(aiUsage.id, before?.id ?? 0)),
       );
     console.log(
-      `\nCost: $${((spend?.microUsd ?? 0) / MICRO_USD_PER_USD).toFixed(4)}`,
+      `\nCost: $${((spend?.microUsd ?? 0) / MICRO_USD_PER_USD).toFixed(4)}. In millionths of a dollar: ${spend?.costs ?? 'none'}`,
     );
   }
 }

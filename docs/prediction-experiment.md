@@ -230,6 +230,10 @@ best.
 scored live only, because a language model may already know older prices, so it can't
 pass a walk-forward backtest. Compare it only on hours that every model has, which
 `/predictions` does. A new model, effort or prompt is a new version with a new score.
+It guesses twice an hour from the same data: plain (`v1`), and learning (`learning-v1`), which
+also gets its scored guesses of the last 7 days and up to 6 lessons. Once a day it
+rewrites those lessons, after seeing how each earlier set did against the plain guesses
+of the same hours. So the gap between the two scores is what the learning is worth.
 
 ## 8. Where it runs — the key open decision
 

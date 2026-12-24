@@ -1,15 +1,20 @@
 import { render, screen } from '@testing-library/react';
 
 import { isPredictorEnabled } from '@/lib/ai/predictor/settings';
-import { getScoreboard, getSharedHourScores } from '@/lib/predictions/read';
+import {
+  getPublicName,
+  getScoreboard,
+  getSharedHourScores,
+} from '@/lib/predictions/read';
 
 import PredictionsPage from './page';
 
 jest.mock('@/lib/ai/predictor/settings', () => ({
   isPredictorEnabled: jest.fn(),
-  predictorVersion: () => 'claude-test-low-v1',
+  predictorVersion: (name: string) => `claude-test-${name}`,
 }));
 jest.mock('@/lib/predictions/read', () => ({
+  getPublicName: jest.fn(),
   getScoreboard: jest.fn(),
   getSharedHourScores: jest.fn(),
 }));
@@ -28,7 +33,12 @@ const shared = {
   correct: 2,
 };
 
-async function show(hasAiModel: boolean, scores = [shared]): Promise<void> {
+async function show(
+  hasAiModel: boolean,
+  scores = [shared],
+  learnerName?: string,
+): Promise<void> {
+  jest.mocked(getPublicName).mockResolvedValue(learnerName);
   jest.mocked(isPredictorEnabled).mockReturnValue(hasAiModel);
   jest.mocked(getScoreboard).mockResolvedValue([
     {
@@ -46,14 +56,23 @@ async function show(hasAiModel: boolean, scores = [shared]): Promise<void> {
 describe('PredictionsPage', () => {
   it('says that an AI model runs and compares it when it is on', async () => {
     await show(true);
-    expect(screen.getByText(/an AI model run in shadow/)).toBeVisible();
-    expect(getSharedHourScores).toHaveBeenCalledWith(['claude-test-low-v1']);
+    expect(screen.getByText(/two AI models run in shadow/)).toBeVisible();
+    expect(getSharedHourScores).toHaveBeenCalledWith([
+      'claude-test-plain',
+      'claude-test-learning',
+    ]);
+  });
+
+  it('says which AI model learns, once it has made a guess', async () => {
+    await show(true, [shared], 'ai-model-3');
+    expect(screen.getByText(/AI model 3 also learns/)).toBeVisible();
+    expect(getPublicName).toHaveBeenCalledWith('claude-test-learning');
   });
 
   it('leaves the AI out of the text and the comparison when it is off', async () => {
     await show(false);
     expect(screen.getByText(/A logistic model runs in shadow/)).toBeVisible();
-    expect(screen.queryByText(/an AI model/)).toBeNull();
+    expect(screen.queryByText(/AI model/)).toBeNull();
     expect(getSharedHourScores).toHaveBeenLastCalledWith([]);
   });
 

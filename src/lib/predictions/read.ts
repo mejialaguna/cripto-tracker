@@ -25,8 +25,8 @@ import type { CoinForecast } from './forecast';
  * truthful state rather than a fake 0%.
  */
 
-/** Two hours of calls from the five models. */
-const RECENT_PER_COIN = 10;
+/** Two hours of calls from the six models. */
+const RECENT_PER_COIN = 12;
 
 /** `model_versions.kind` of the AI predictors. */
 export const AI_MODEL_KIND = 'claude';
@@ -59,6 +59,13 @@ const getPublicNames = cache(async (): Promise<Map<string, string>> => {
     .orderBy(asc(modelVersions.trainedAt), asc(modelVersions.version));
   return publicNames(rows.map(({ version }) => version));
 });
+
+/** What visitors read for a version; undefined until it has made a guess. */
+export async function getPublicName(
+  modelVersion: string,
+): Promise<string | undefined> {
+  return (await getPublicNames()).get(modelVersion);
+}
 
 export type ModelScore = {
   /** The public name; see `publicNames`. */

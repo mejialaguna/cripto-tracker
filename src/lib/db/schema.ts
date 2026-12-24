@@ -155,10 +155,29 @@ export const modelVersions = pgTable('model_versions', {
 });
 
 /**
+ * What the learning AI predictor wrote down for itself, one row per daily review
+ * (`src/lib/ai/predictor/review.ts`). The newest row goes into its next guesses;
+ * the older ones stay, because each review is told how they worked. `dataAsOf` is
+ * the last hour whose result the lessons are based on.
+ */
+export const predictorLessons = pgTable(
+  'predictor_lessons',
+  {
+    modelVersion: text('model_version').notNull(),
+    dataAsOf: timestamp('data_as_of', { withTimezone: true }).notNull(),
+    lessons: jsonb('lessons').$type<string[]>().notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.modelVersion, table.dataAsOf] })],
+);
+
+/**
  * Running daily totals behind the AI caps, one row per (UTC day, key): `spend`
  * holds micro-USD (millionths of a dollar) across the AI features visitors use,
  * `spend:predictor` the same for the hourly predictor, `predictor:<HH>` its one
- * try for that hour, `visitor:<id>` that visitor's question count, `report-attempts` the
+ * try for that hour, `predictor-review` the tries at its daily review, `visitor:<id>` that visitor's question count, `report-attempts` the
  * tries at writing the daily report, and `news-search:<HH:MM>` the site's news
  * searches in that minute. One row is not about AI: `live-prices` counts the day's
  * requests to CoinGecko for the home page. A cap check is a single

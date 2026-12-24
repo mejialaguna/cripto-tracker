@@ -1,5 +1,6 @@
 import { eq } from 'drizzle-orm';
 
+import { env } from '@/env';
 import { db } from '@/lib/db/client';
 import { assets, ingestionRuns, priceObservations } from '@/lib/db/schema';
 
@@ -94,7 +95,10 @@ export async function collectPrices(): Promise<CollectResult> {
   const runId = run.id;
 
   try {
-    const { observations, missing } = await fetchMarketPrices(TRACKED_COINS);
+    const { observations, missing } = await fetchMarketPrices(
+      TRACKED_COINS,
+      env.COINGECKO_API_KEY,
+    );
 
     const rows: PriceObservationRow[] = [];
     for (const observation of observations) {

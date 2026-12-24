@@ -1,4 +1,7 @@
-import { parseMarkets } from './coingecko';
+/**
+ * @jest-environment node
+ */
+import { fetchMarketPrices, parseMarkets } from './coingecko';
 
 // Shape mirrors a real /coins/markets response (extra fields are ignored).
 const fixture = [
@@ -74,5 +77,40 @@ describe('parseMarkets', () => {
 
   it('throws on a structurally invalid response', () => {
     expect(() => parseMarkets({ not: 'an array' }, ['bitcoin'])).toThrow();
+  });
+});
+
+describe('fetchMarketPrices', () => {
+  const coins = [{ coingeckoId: 'bitcoin', symbol: 'BTC', name: 'Bitcoin' }];
+  const fetchMock = jest.spyOn(globalThis, 'fetch');
+
+  beforeEach(() => {
+    fetchMock.mockReset();
+    fetchMock.mockResolvedValue(Response.json(fixture));
+  });
+
+  afterAll(() => {
+    fetchMock.mockRestore();
+  });
+
+  it('sends the key when there is one', async () => {
+    await expect(fetchMarketPrices(coins, 'test-key')).resolves.toMatchObject({
+      observations: [{ coingeckoId: 'bitcoin', price: 63895 }],
+      missing: [],
+    });
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&ids=bitcoin',
+      { headers: { 'x-cg-demo-api-key': 'test-key' } },
+    );
+  });
+
+  it('still asks without a key', async () => {
+    await fetchMarketPrices(coins, undefined);
+    expect(fetchMock).toHaveBeenCalledWith(expect.any(String), { headers: {} });
+  });
+
+  it('fails when CoinGecko refuses the request', async () => {
+    fetchMock.mockResolvedValue(new Response('busy', { status: 429 }));
+    await expect(fetchMarketPrices(coins, 'test-key')).rejects.toThrow('429');
   });
 });

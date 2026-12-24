@@ -72,18 +72,21 @@ export function parseMarkets(
 }
 
 /**
- * Fetch current USD prices for the given coins in one batched call. Keyless
- * (public endpoint) — an API key is only needed at higher volume (backfill).
+ * Fetch current USD prices for the given coins in one batched call. It works
+ * without a key, but CoinGecko says that its keyless API is not for scheduled jobs.
  */
 export async function fetchMarketPrices(
   coins: readonly TrackedCoin[],
+  apiKey: string | undefined,
 ): Promise<MarketsResult> {
   const ids = coins.map((coin) => coin.coingeckoId);
   const params = new URLSearchParams({
     vs_currency: 'usd',
     ids: ids.join(','),
   });
-  const response = await fetch(`${MARKETS_URL}?${params.toString()}`);
+  const response = await fetch(`${MARKETS_URL}?${params.toString()}`, {
+    headers: apiKey === undefined ? {} : { 'x-cg-demo-api-key': apiKey },
+  });
 
   if (!response.ok) {
     throw new Error(

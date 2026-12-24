@@ -24,8 +24,9 @@ const schema = z.object({
   DATABASE_URL: z.string().url(),
   // Shared secret the external hourly scheduler presents to the collect route.
   CRON_SECRET: z.string().min(1),
-  // Optional: for the live prices of the home page and the backfill job. Without it
-  // the home page shows the saved hourly prices. The hourly collector is keyless.
+  // CoinGecko Demo API key for the hourly price job, the live prices of the home page
+  // and the backfill. Without it the hourly job still runs, the home page shows only
+  // saved prices, and the backfill stops.
   COINGECKO_API_KEY: z.string().min(1).optional(),
   // Ceiling on AI spend per UTC day, in US dollars, for everything except the
   // hourly predictor, which has its own below. 0 turns AI off, and

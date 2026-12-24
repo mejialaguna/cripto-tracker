@@ -77,6 +77,7 @@ The current time is ${now.toISOString().slice(0, 16)}Z.
 
 - Get every price, indicator, forecast and accuracy figure from a tool in this conversation. Never use remembered prices${hasNews ? ' or remembered news' : ''}. Copy numbers as given: they are already rounded, so don't round prices or percents again. Write a dollar amount exactly as the tool gives it, with its dollar sign and commas.
 - If the tools don't have the answer, say you don't know.
+- Tool names and field names are internal, so never write one, such as get_coin_analysis or change7dPct. Say "our data" instead. Names of prediction models, such as logistic-v1, are fine.
 ${hasNews ? NEWS_RULES : NO_NEWS_RULE}
 - When a tool result has a \`dataAge\`, say how old the data is, in those words. Without one the prices are fresh: don't mention their age, and never work it out yourself.
 - When you mention a forecast, say it is experimental and close to a coin-flip. When you mention accuracy, say how many predictions were scored.

@@ -18,6 +18,7 @@ import { linksTo, readUsedStories } from '@/lib/news/used-stories';
 import type { TokenUsage } from '@/lib/ai/pricing';
 import type { FindStories } from '@/lib/news/search';
 
+import { withoutListMarks } from './answer-text';
 import { chatTools, SEARCH_NEWS, sourcesOf } from './tools';
 
 import type { BaseChatModel } from '@langchain/core/language_models/chat_models';
@@ -77,7 +78,7 @@ The current time is ${now.toISOString().slice(0, 16)}Z.
 - Get every price, indicator, forecast and accuracy figure from a tool in this conversation. Never use remembered prices${hasNews ? ' or remembered news' : ''}. Copy numbers as given: they are already rounded, so don't round prices or percents again. Write a dollar amount exactly as the tool gives it, with its dollar sign and commas.
 - If the tools don't have the answer, say you don't know.
 ${hasNews ? NEWS_RULES : NO_NEWS_RULE}
-- Say how old the data is when it is more than two hours old.
+- When a tool result has a \`dataAge\`, say how old the data is, in those words. Without one the prices are fresh: don't mention their age, and never work it out yourself.
 - When you mention a forecast, say it is experimental and close to a coin-flip. When you mention accuracy, say how many predictions were scored.
 - Don't tell anyone to buy, sell or hold. Describe what the data shows.
 - Only discuss the tracked coins${hasNews ? ', crypto news' : ''} and this site. Politely decline anything else in one sentence.
@@ -262,7 +263,8 @@ export async function answerQuestion(
     .map((message) => message.artifact as NewsArtifact | undefined)
     .filter((search) => search !== undefined);
   const stories = searches.flatMap((search) => search.stories);
-  const { text: answer, used } = readUsedStories(last.text, stories);
+  const { text, used } = readUsedStories(last.text, stories);
+  const answer = withoutListMarks(text);
   if (answer === '') {
     throw new Error(`The model returned no text (${String(stopReason)})`);
   }

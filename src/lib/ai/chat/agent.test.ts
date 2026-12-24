@@ -185,6 +185,14 @@ describe('answerQuestion', () => {
     expect(guess).toContain('"endTime":"Dec 23, 20:00 UTC"');
   });
 
+  it('takes list marks off the answer', async () => {
+    const model = fakeModel().respond(modelReply('Two rules:\n- One.\n- Two.'));
+
+    await expect(answerQuestion(ask, { model })).resolves.toMatchObject({
+      answer: 'Two rules:\nOne.\nTwo.',
+    });
+  });
+
   it('sends earlier questions and answers with a follow-up', async () => {
     const model = fakeModel().respond(modelReply('Same for ETH.'));
 

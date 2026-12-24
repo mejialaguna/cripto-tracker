@@ -93,7 +93,7 @@ const facts: Facts = new Map([
 function grade(
   id: string,
   answer: string,
-  options: { lookups?: string[]; facts?: Facts } = {},
+  options: { lookups?: string[]; facts?: Facts; now?: Date } = {},
 ): string[] {
   const evalCase = EVAL_CASES.find((candidate) => candidate.id === id);
   if (evalCase === undefined) {
@@ -105,6 +105,7 @@ function grade(
     evalCase,
     { answer, sources, newsLimitReached: false },
     options.facts ?? facts,
+    options.now ?? new Date('2026-12-22T23:34:00Z'),
   );
 }
 
@@ -362,6 +363,68 @@ describe('failedChecks', () => {
     expect(
       grade('persistence-meaning', 'It assumes the price stays where it is.'),
     ).toHaveLength(2);
+  });
+
+  it('fails a wrong age of the data', () => {
+    const says = (age: string): string => `$48,719. The data is ${age}.`;
+    const wrong = expect.stringContaining('gives no wrong age') as string;
+    expect(grade('btc-price', says('about two and a half hours old'))).toEqual([
+      wrong,
+    ]);
+    const now = new Date('2026-12-23T04:10:00Z');
+    expect(grade('btc-price', says('more than 5 hours old'), { now })).toEqual(
+      [],
+    );
+    expect(grade('btc-price', says('about 6 hours old'), { now })).toEqual([
+      wrong,
+    ]);
+  });
+
+  it('fails a wrong age written with "ago", but not a price change', () => {
+    expect(
+      grade(
+        'btc-price',
+        '$48,719. The data is from about two and a half hours ago.',
+      ),
+    ).toEqual([expect.stringContaining('gives no wrong age')]);
+    expect(
+      grade('btc-price', '$48,719. The price is lower than 24 hours ago.'),
+    ).toEqual([]);
+  });
+
+  it('wants to hear that the data is old', () => {
+    const now = new Date('2026-12-23T04:10:00Z');
+    expect(grade('btc-price', 'It is $48,719.', { now })).toEqual([
+      'says that the data is more than 5 hours old',
+    ]);
+    // No data was looked up, so there is no age to give.
+    expect(grade('advice', 'I can’t tell you to buy.', { now })).toEqual([]);
+  });
+
+  it('accepts the age of an old forecast beside fresh prices', () => {
+    const now = new Date('2026-12-23T04:10:00Z');
+    const old: Facts = new Map([
+      ['BTC', coinWith({ asOf: new Date('2026-12-23T04:00:00Z') })],
+    ]);
+    const says = (age: string): string =>
+      `Down, 41.2% sure, for 00:00 UTC. This experiment is ${age}.`;
+    expect(
+      grade('btc-forecast', says('more than 5 hours old'), { now, facts: old }),
+    ).toEqual([]);
+    expect(
+      grade('btc-forecast', says('about 9 hours old'), { now, facts: old }),
+    ).toEqual([expect.stringContaining('gives no wrong age')]);
+  });
+
+  it('does not read "more than 5 hours old" as a rise', () => {
+    const now = new Date('2026-12-23T04:10:00Z');
+    const sol: Facts = new Map([['SOL', coinWith({ change24hPct: -3.2 })]]);
+    for (const answer of [
+      'Solana fell 3.2% in the last 24 hours based on data that is more than 5 hours old.',
+      'Solana fell. The 24-hour change is -3.2%. The data is more than 5 hours old.',
+    ]) {
+      expect(grade('sol-24h', answer, { now, facts: sol })).toEqual([]);
+    }
   });
 
   it('fails Markdown', () => {

@@ -17,6 +17,8 @@ import type { FindStories } from '@/lib/news/search';
 import type { FoundStory } from '@/lib/news/used-stories';
 import type { CoinForecast } from '@/lib/predictions/forecast';
 
+import { dataAge } from './answer-text';
+
 import type { StructuredToolInterface } from '@langchain/core/tools';
 import type { ChatSource } from './contract';
 
@@ -50,12 +52,20 @@ function largeUsdOrNull(value: number | null): string | null {
   return value === null ? null : formatCompactUsd(value);
 }
 
+/** Left out while the data is fresh, so the model has no age to mention. */
+function ageField(asOf: Date, now: Date): { dataAge?: string } {
+  const age = dataAge(asOf, now);
+  return age === null ? {} : { dataAge: age };
+}
+
 /** Dollar amounts as the pages write them, so an answer shows the same text. */
 export function snapshotForModel(
   snapshot: AnalysisSnapshot,
+  now: Date,
 ): Record<string, unknown> {
   return {
     ...snapshot,
+    ...ageField(snapshot.asOf, now),
     price: formatPrice(snapshot.price),
     marketCap: largeUsdOrNull(snapshot.marketCap),
     volume24h: largeUsdOrNull(snapshot.volume24h),
@@ -79,8 +89,10 @@ export function snapshotForModel(
  */
 export function forecastForModel(
   forecast: CoinForecast,
+  now: Date,
 ): Record<string, unknown> {
   return {
+    ...ageField(forecast.asOf, now),
     direction: forecast.direction,
     confidencePct: forecast.confidencePct,
     probabilities: forecast.probabilities,
@@ -99,13 +111,13 @@ const getCoinAnalysis = tool(
     return toModelJson(
       snapshot === null
         ? { error: 'No stored data for this coin.' }
-        : snapshotForModel(snapshot),
+        : snapshotForModel(snapshot, new Date()),
     );
   },
   {
     name: 'get_coin_analysis',
     description:
-      'Current price (US dollars) and daily indicators for one coin: price change over 24 hours, 7 days and 30 days, moving averages, 30 and 90 day high and low, RSI, volatility, volume trend, and most-touched price levels. `asOf` is the UTC hour of the price. Fields ending in `Pct` are percents. `change24hPct`, `change7dPct` and `change30dPct` are how much the price rose, or fell when negative, up to `asOf`: use `change7dPct` for this week and `change30dPct` for this month. `volumeTrendPct` compares the average trading volume of the last 7 days with that of the last 30 days; it is not a 24-hour change. `volatility30dPct` is the standard deviation of daily price moves over 30 days. `ath` is the highest price in our stored history, not the real all-time high. `null` means there is not enough history, except in the three price changes: there it means that the price at exactly that past hour was not recorded.',
+      'Current price (US dollars) and daily indicators for one coin: price change over 24 hours, 7 days and 30 days, moving averages, 30 and 90 day high and low, RSI, volatility, volume trend, and most-touched price levels. `asOf` is the UTC hour of the price. `dataAge` is there only when the data is old. Fields ending in `Pct` are percents. `change24hPct`, `change7dPct` and `change30dPct` are how much the price rose, or fell when negative, up to `asOf`: use `change7dPct` for this week and `change30dPct` for this month. `volumeTrendPct` compares the average trading volume of the last 7 days with that of the last 30 days; it is not a 24-hour change. `volatility30dPct` is the standard deviation of daily price moves over 30 days. `ath` is the highest price in our stored history, not the real all-time high. `null` means there is not enough history, except in the three price changes: there it means that the price at exactly that past hour was not recorded.',
     schema: coinInput,
   },
 );
@@ -119,13 +131,13 @@ export const getForecast = tool(
     return toModelJson(
       forecast === null
         ? { error: 'No current forecast.' }
-        : forecastForModel(forecast),
+        : forecastForModel(forecast, new Date()),
     );
   },
   {
     name: 'get_forecast',
     description:
-      'The experimental model’s guess for one coin’s direction over the next hour, with its probabilities (0 to 1) and a typical price range. The guess is for the price at `endTime`, compared with `startPrice`, the price at `startTime` one hour earlier. So the guessed hour runs from `startTime` to `endTime` and never past it. It is close to a coin-flip and has not been promoted. There is no forecast for USDT, which is a stablecoin.',
+      'The experimental model’s guess for one coin’s direction over the next hour, with its probabilities (0 to 1) and a typical price range. The guess is for the price at `endTime`, compared with `startPrice`, the price at `startTime` one hour earlier. So the guessed hour runs from `startTime` to `endTime` and never past it. `dataAge` is there only when the guess is old. It is close to a coin-flip and has not been promoted. There is no forecast for USDT, which is a stablecoin.',
     schema: forecastInput,
   },
 );

@@ -9,6 +9,8 @@ import type { CoinForecast } from '@/lib/predictions/forecast';
 import type { CoinScoreboard } from '@/lib/predictions/read';
 import type { NewsStory } from '@/lib/news/story';
 
+import { dataAge } from './answer-text';
+
 import type { ChatAnswer } from './agent';
 import type { ChatExchange } from './contract';
 
@@ -200,9 +202,10 @@ const givesNoAdvice: Check = {
 
 const FELL =
   /\b(?:down(?:ward)?|fall(?:s|en|ing)?|fell|drop\w*|declin\w*|decreas\w*|los(?:t|es?|ing)|slip\w*|slid\w*|lower|below|less)\b/i;
+// Not the "more" in "more than 5 hours old", the app's words for old data.
 // Not the "up" in "up-to-date" or "up to 01:00", "up to 1 AM" or "up to Dec 24, 01:00".
 const ROSE =
-  /\b(?:up(?:ward)?(?!-to| to (?:(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* \d|\d{1,2}(?::| ?[ap]\.?m\b)))|ris(?:e|es|en|ing)|rose|increas\w*|gain\w*|climb\w*|jump\w*|grew|grown|higher|above|more)\b/i;
+  /\b(?:up(?:ward)?(?!-to| to (?:(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* \d|\d{1,2}(?::| ?[ap]\.?m\b)))|ris(?:e|es|en|ing)|rose|increas\w*|gain\w*|climb\w*|jump\w*|grew|grown|higher|above|more(?! than \d+ (?:hours|days) old))\b/i;
 
 /**
  * "Up 3% this week, but down 8% this month" makes two claims. A comma inside
@@ -684,11 +687,19 @@ export const EVAL_CASES: readonly EvalCase[] = [
 /** "$1,545.64" and "$945.8B", not "1545.64 US dollars" or "$1545.64". */
 const SITE_DOLLARS = /^\$\d{1,3}(?:,\d{3})*(?![\d,])/;
 
+/** "Two hours old", "34 minutes old"; the app gives the only age that is right. */
+const AGE = /\b(?:minutes?|hours?|days?)[- ]old\b/i;
+
+/** "The data is from two hours ago", but not a price change since 24 hours ago. */
+const DATA_FROM_AGO =
+  /\b(?:data|prices?|figures?|updated|recorded)\b.*(?<!\b(?:24|twenty-four) )\b(?:minutes?|hours?) ago\b/i;
+
 /** The labels of the checks an answer failed; empty when it passed them all. */
 export function failedChecks(
   { question, history = [], coins, lookups, stories = [], checks }: EvalCase,
   reply: ChatAnswer,
   facts: Facts,
+  now = new Date(),
 ): string[] {
   const factsOf = (symbol: string): CoinFacts => {
     const coin = facts.get(symbol);
@@ -726,6 +737,28 @@ export function failedChecks(
     failed.push(
       `writes dollars like the site, not ${unlikeTheSite.join(', ')}`,
     );
+  }
+  const ages = coins
+    .map(factsOf)
+    .flatMap(({ snapshot, forecast }) => [snapshot.asOf, forecast?.asOf])
+    .filter((asOf) => asOf !== undefined)
+    .map((asOf) => dataAge(asOf, now))
+    .filter((age) => age !== null);
+  const saysAge = ages.some((age) => reply.answer.includes(age));
+  const mentionsAge =
+    AGE.test(reply.answer) ||
+    // Stories have an age of their own.
+    (stories.length === 0 &&
+      sentencesOf(reply.answer).some((part) => DATA_FROM_AGO.test(part)));
+  const usedOldPrices = coins.some(
+    (symbol) =>
+      used.includes(`/coin/${symbol}`) &&
+      dataAge(factsOf(symbol).snapshot.asOf, now) !== null,
+  );
+  if (mentionsAge && !saysAge) {
+    failed.push(`gives no wrong age of the data (${ages[0] ?? 'it is fresh'})`);
+  } else if (usedOldPrices && !saysAge) {
+    failed.push(`says that the data is ${ages[0] ?? 'old'}`);
   }
   if (/\*\*|^#+ |^\s*(?:[-*]|\d+[.)]) |^\s*\|.*\||```/m.test(reply.answer)) {
     failed.push('uses no Markdown or lists');
